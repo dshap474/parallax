@@ -22,7 +22,7 @@ All packages invoke `bin/plx-engine` with:
 ```text
 plx-engine --engine codex|claude|grok|gemini --mode ro|rw --repo <absolute-path> \
   --prompt-file <file> [--rubric <name>] [--model <model>] [--effort <level>] \
-  [--usage <file>] (--stdout | --out <file> --log <file>)
+  [--web] [--usage <file>] (--stdout | --out <file> --log <file>)
 ```
 
 Devin uses the same wrapper with its explicit transport contract:

@@ -7,8 +7,14 @@ task = args["task"] + "\n\nReturn your answer, the supporting evidence, and your
 
 def ask(m, i):
     return agent(task, label=f"multi:{m['model']}", phase="Multi", model=m["model"],
-                 effort=m.get("effort", "medium"), web=bool(args.get("web")))
+                 engine=m.get("engine"), effort=m.get("effort", "medium"),
+                 web=bool(args.get("web")))
+
+
+def key(m):
+    gemini = m.get("engine") == "gemini" or m["model"].startswith("gemini-")
+    return m["model"] if gemini else f"{m['model']}/{m.get('effort', 'medium')}"
 
 
 answers = parallel(args["models"], ask)
-return {f"{m['model']}/{m.get('effort', 'medium')}": a for m, a in zip(args["models"], answers)}
+return {key(m): a for m, a in zip(args["models"], answers)}

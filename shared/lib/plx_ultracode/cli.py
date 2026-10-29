@@ -95,29 +95,48 @@ def read_source(opts):
 
 
 def resume_cache(home, run_id, rerun_rw):
-    old = os.path.join(home, run_id)
-    state = read_json(os.path.join(old, "run.json"))
+    """Merge results along the resumedFrom chain (oldest first), so a resume of a resume
+    that failed early still replays every lane any earlier run finished."""
+    state = read_json(os.path.join(home, run_id, "run.json"))
     if not state:
         raise SystemExit(fail(f"no run {run_id} for this repo under {home}"))
     if state.get("status") == "running" and alive(state.get("pid")):
         raise SystemExit(fail(f"{run_id} is still running: plx-ultracode stop {run_id} first"))
+    chain, link = [], run_id
+    while link and link not in chain:
+        chain.append(link)
+        link = read_json(os.path.join(home, link, "run.json")).get("resumedFrom")
     cache, started, done = {}, {}, set()
-    with open(os.path.join(old, "journal.jsonl"), encoding="utf-8") as handle:
-        for line in handle:
-            entry = json.loads(line)
+    for link in reversed(chain):
+        for entry in journal(os.path.join(home, link)):
             if entry.get("type") == "result":
                 cache[entry["key"]] = entry["result"]
                 done.add(entry["key"])
             elif entry.get("type") == "failed":
                 done.add(entry["key"])
             elif entry.get("type") == "started":
-                started[entry["key"]] = entry
+                started[entry["key"]] = dict(entry, run=link)
     torn = [e for k, e in started.items() if k not in done and e.get("mode") == "rw"]
     if torn and not rerun_rw:
-        lanes = ", ".join(f"{e['label']} ({old}/lanes/{e['agentId']}.log)" for e in torn)
+        lanes = ", ".join(f"{e['label']} ({home}/{e['run']}/lanes/{e['agentId']}.log)" for e in torn)
         raise SystemExit(fail(f"interrupted rw lanes may have left partial edits: {lanes}. "
                               "Inspect the tree, then pass --rerun-interrupted-rw"))
-    return cache
+    return cache, state
+
+
+def journal(run_dir):
+    """Journal entries; a torn last line (killed mid-write) is skipped, not fatal."""
+    entries = []
+    try:
+        with open(os.path.join(run_dir, "journal.jsonl"), encoding="utf-8") as handle:
+            for line in handle:
+                try:
+                    entries.append(json.loads(line))
+                except ValueError:
+                    print(f"warn: skipped unreadable journal line in {run_dir}", file=sys.stderr)
+    except OSError:
+        pass
+    return entries
 
 
 def alive(pid):
@@ -142,7 +161,11 @@ def cmd_run(opts):
         return fail("script rejected, nothing launched:\n" + "\n".join(exc.problems))
     except (ValueError, OSError, WorkflowError) as exc:
         return fail(str(exc))
-    cache = resume_cache(home, opts.resume, opts.rerun_interrupted_rw) if opts.resume else {}
+    cache = {}
+    if opts.resume:
+        cache, old = resume_cache(home, opts.resume, opts.rerun_interrupted_rw)
+        if opts.args is None:
+            args = old.get("args")  # resume replays the same inputs unless told otherwise
 
     run_id = "wf_" + secrets.token_hex(5)
     run_dir = os.path.join(home, run_id)
@@ -176,6 +199,8 @@ def cmd_run(opts):
     result, rc = None, 0
     try:
         result = run.execute(meta, code)
+        if run.cancel.is_set():  # the script swallowed the stop; it is still a stop
+            raise Cancelled()
         state["status"] = "completed"
     except Cancelled:
         state["status"], rc = "stopped", 128 + (stopped[0] if stopped else signal.SIGTERM)
@@ -201,7 +226,8 @@ def cmd_run(opts):
           f"{run.budget.tokens} tok (+{run.budget.unknown_tokens} unknown) · "
           f"${run.budget.cost:.2f} known (+{run.budget.unknown_cost} lanes cost unknown)")
     print(f"result: {run_dir}/result.json")
-    print(f"resume: plx-ultracode run --host {opts.host} --script-path {path} --resume {run_id}")
+    print(f"resume: plx-ultracode run --host {opts.host} --repo {repo} --script-path {path} "
+          f"--resume {run_id}")
     if rc == 0:
         text = json.dumps(result, indent=2, ensure_ascii=False, default=str)
         print("--- result ---\n" + (text if len(text) <= 20000 else
@@ -240,19 +266,15 @@ def cmd_show(opts):
     state = read_json(os.path.join(run_dir, "run.json"))
     if not state:
         return fail(f"no run {opts.run_id} for this repo")
-    counts = {}
-    lines = []
-    with open(os.path.join(run_dir, "journal.jsonl"), encoding="utf-8") as handle:
-        for line in handle:
-            lines.append(line.rstrip("\n"))
-            entry = json.loads(line)
-            kind = "cached" if entry.get("cached") else entry.get("type")
-            counts[kind] = counts.get(kind, 0) + 1
+    counts, entries = {}, journal(run_dir)
+    for entry in entries:
+        kind = "cached" if entry.get("cached") else entry.get("type")
+        counts[kind] = counts.get(kind, 0) + 1
     print(f"{opts.run_id} {state.get('workflowName')} · {state.get('status')} · "
           f"started {counts.get('started', 0)} · done {counts.get('result', 0)} · "
           f"cached {counts.get('cached', 0)} · null {counts.get('failed', 0)}")
     if opts.journal:
-        print("\n".join(lines[-30:]))
+        print("\n".join(json.dumps(e, ensure_ascii=False) for e in entries[-30:]))
     return 0
 
 

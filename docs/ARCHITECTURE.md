@@ -42,9 +42,16 @@ review. `kiss`, `orchestrate`, and `init` load context only and launch no lanes.
 
 `plx-engine` is a stdlib-only Python 3.9+ launcher in `bin/` over the `lib/plx_engine/`
 package (one adapter module per engine). It pins transport settings per engine; callers choose
-only engine, mode, rubric, model, and effort.
+only engine, mode, rubric, model, effort, and whether the lane gets web (`--web`).
 
-- Codex: user config and bundled skills ignored, approval policy `never`, ephemeral
+Lanes have no web unless the caller passes `--web`, which grants only the engine's own
+vendor-side search and fetch: Claude `WebSearch`/`WebFetch`, Codex live `web_search`,
+Gemini `google_web_search`/`web_fetch`, and Grok's built-in search. The sandbox network
+stays off. `--web` is refused for Devin and for full-access transports. Grok's read-only
+sandbox still allows shell network, so a Grok lane without `--web` can reach the network.
+
+- Codex: user config, bundled skills, and the apps connector ignored, web search
+  disabled without `--web`, approval policy `never`, ephemeral
   session, JSONL event log, explicit read-only or workspace-write sandbox. Never the approvals-and-sandbox bypass or `--yolo`.
 - Claude: safe mode, no session persistence, strict MCP/network isolation, read-only
   tools or repo-confined sandboxed Bash. Dynamic system-prompt sections are excluded
@@ -82,4 +89,7 @@ repository's instructions require, staging only Build-owned work. No skill pushe
 opens a pull request, merges, tags, releases, deploys, or publishes without separate
 authority. Runtime briefs, logs, and outputs live in `plx-`-prefixed temp directories
 removed by the engine's confined, non-recursive cleanup. Parallax adds no hooks, telemetry,
-MCP, or target-repo `.parallax/` state.
+MCP, or target-repo `.parallax/` state. The one persistent exception is Ultracode's run
+home, `~/.local/state/parallax/ultracode/<repo>-<hash>/`, which holds each run's script,
+journal, and lane outputs so runs can resume; `plx-ultracode` refuses a home inside
+the repository.

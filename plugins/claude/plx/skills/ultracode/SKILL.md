@@ -165,8 +165,9 @@ Parallax adds a rule here: put an item's verifiers on different vendors.
 
 - Every run prints its script path, journal and run ID.
 - To iterate: `plx-ultracode stop <id>` if it is still running, edit the printed script,
-  then `plx-ultracode run --host claude --script-path <p> --resume <id>`. Unchanged
-  calls replay instantly. Edited calls, and everything that depends on them, run live.
+  then `plx-ultracode run --host claude --script-path <p> --resume <id>`.
+  Unchanged calls replay instantly. Resume reuses the earlier run's `--args` unless you
+  pass new ones, and chained resumes keep every earlier result. Edited calls, and everything that depends on them, run live.
 - A cached rw result replays without redoing its edits. If an rw lane was interrupted,
   resume refuses until you inspect the tree and pass `--rerun-interrupted-rw`.
 - Before diagnosing an empty or unexpected result, read the journal, or run

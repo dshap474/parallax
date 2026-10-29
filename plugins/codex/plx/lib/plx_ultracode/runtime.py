@@ -18,6 +18,7 @@ import collections
 import contextlib
 import functools
 import hashlib
+import inspect
 import json
 import os
 import signal
@@ -130,9 +131,10 @@ class Run:
         self.seen = collections.Counter()
         self.count = self.cached = self.nulls = 0
         self.failures, self.overrides, self.logs, self.web_lanes = [], [], [], 0
-        self.phase_title, self.prefix, self.depth = None, "", 0
+        self.phase_title = None
         os.makedirs(os.path.join(run_dir, "lanes"), exist_ok=True)
         self.journal = open(os.path.join(run_dir, "journal.jsonl"), "a", encoding="utf-8")
+        threading.Thread(target=self.reap, daemon=True).start()
 
     # ---- journal and progress ------------------------------------------------
 
@@ -147,11 +149,22 @@ class Run:
 
     # ---- script API ------------------------------------------------------------
 
-    def api(self):
+    def api(self, prefix="", args=None, nested=False):
+        """Script globals. A child workflow gets its own key prefix and no workflow()."""
         budget = types.SimpleNamespace(total=self.budget.total, spent=self.budget.spent,
                                        remaining=self.budget.remaining)
-        return dict(agent=self.agent, parallel=self.parallel, pipeline=self.pipeline,
-                    phase=self.phase, log=self.log, workflow=self.workflow, args=self.args,
+
+        def agent(prompt, **opts):
+            return self.agent(prompt, prefix, **opts)
+
+        def workflow(ref, args=None):
+            if nested:
+                raise ScriptError("workflow() nests one level only")
+            return self.workflow(ref, args)
+
+        return dict(agent=agent, parallel=self.parallel, pipeline=self.pipeline,
+                    phase=self.phase, log=self.log, workflow=workflow,
+                    args=self.args if not nested else args,
                     budget=budget, host=self.host, dedent=textwrap.dedent,
                     json=types.SimpleNamespace(loads=json.loads, dumps=json.dumps),
                     WorkflowError=WorkflowError, BudgetExceeded=BudgetExceeded,
@@ -164,18 +177,22 @@ class Run:
         return scope["__ultracode__"]()
 
     def phase(self, title):
+        if self.cancel.is_set():
+            raise Cancelled()
         self.phase_title = str(title)
         self.event("phase", title=self.phase_title)
         self.say(f"▸ {self.phase_title}")
 
     def log(self, message):
+        if self.cancel.is_set():
+            raise Cancelled()
         message = str(message)
         self.logs.append(message)
         self.event("log", message=message)
         self.say(f"· {message}")
 
-    def agent(self, prompt, *, label=None, phase=None, schema=None, engine=None, model=None,
-              effort=None, mode="ro", rubric=None, web=False):
+    def agent(self, prompt, prefix="", *, label=None, phase=None, schema=None, engine=None,
+              model=None, effort=None, mode="ro", rubric=None, web=False):
         if self.cancel.is_set():
             raise Cancelled()
         spec = self.resolve(engine, model, effort, mode, rubric, web)
@@ -186,19 +203,21 @@ class Run:
                 raise ScriptError(str(exc))
         prompt = str(prompt)
         with self.lock:
-            self.count += 1
-            if self.count > MAX_AGENTS:
-                raise AgentCapReached(f"{MAX_AGENTS}-agent cap reached")
-            if self.budget.total is not None and self.budget.spent() >= self.budget.total:
-                raise BudgetExceeded(f"budget of {self.budget.total} output tokens spent")
-            base = digest(self.prefix, prompt, spec, schema)
-            key, aid = f"v1:{base}#{self.seen[base]}", f"a{self.count:03d}"
+            base = digest(prefix, prompt, spec, schema)
+            key = f"v1:{base}#{self.seen[base]}"
             self.seen[base] += 1
+            hit = key in self.cache
+            if not hit:  # cached replays are free: caps and budget gate live lanes only
+                if self.count >= MAX_AGENTS:
+                    raise AgentCapReached(f"{MAX_AGENTS}-agent cap reached")
+                if self.budget.total is not None and self.budget.spent() >= self.budget.total:
+                    raise BudgetExceeded(f"budget of {self.budget.total} output tokens spent")
+            self.count += 1
+            self.cached += hit
+            aid = f"a{self.count:03d}"
         label = str(label) if label else (prompt.strip().splitlines() or [aid])[0][:40]
         phase = phase or self.phase_title
-        if key in self.cache:
-            with self.lock:
-                self.cached += 1
+        if hit:
             self.event("result", key=key, agentId=aid, label=label, phase=phase,
                        result=self.cache[key], cached=True)
             self.say(f"  = {aid} {label:<28} cached")
@@ -234,6 +253,8 @@ class Run:
     def resolve(self, engine, model, effort, mode, rubric, web):
         if engine is None:
             engine = next((e for p, e in PREFIXES if model and model.startswith(p)), None)
+            if engine is None and model:
+                raise ScriptError(f"can't infer the engine for model {model!r}: pass engine=")
             engine = engine or ("codex" if self.host == "codex" else "claude")
         if engine not in ENGINES:
             raise ScriptError(f"engine must be one of {', '.join(ENGINES)}, got {engine!r}")
@@ -266,6 +287,8 @@ class Run:
                                         stdout=subprocess.DEVNULL, stderr=err)
             with self.lock:
                 self.live.add(proc)
+            if self.cancel.is_set():  # stop() may have snapshotted live just before the add
+                proc.send_signal(signal.SIGTERM)
             rc = proc.wait()
             with self.lock:
                 self.live.discard(proc)
@@ -303,8 +326,12 @@ class Run:
         return value
 
     def stop(self, *_):
-        """Signal handler: stop every live engine; plx-engine records usage on the way out."""
+        """Safe in a signal handler: takes no lock. The reaper thread stops the engines."""
         self.cancel.set()
+
+    def reap(self):
+        """Once cancelled, SIGTERM every live engine; plx-engine records usage on the way out."""
+        self.cancel.wait()
         with self.lock:
             procs = list(self.live)
         for proc in procs:
@@ -358,8 +385,6 @@ class Run:
     # ---- nested workflows ------------------------------------------------------
 
     def workflow(self, ref, args=None):
-        if self.depth:
-            raise ScriptError("workflow() nests one level only")
         try:
             name, path, source = load_ref(ref)
             meta, code = load(source, path)
@@ -367,13 +392,7 @@ class Run:
             raise WorkflowError(str(exc))
         self.check_override(meta["name"], args)
         self.say(f"▸ {meta['name']}")
-        api = self.api()
-        api["args"] = args
-        prefix, self.prefix, self.depth = self.prefix, meta["name"], 1
-        try:
-            return self.execute(meta, code, api)
-        finally:
-            self.prefix, self.depth = prefix, 0
+        return self.execute(meta, code, self.api(prefix=meta["name"], args=args, nested=True))
 
     def check_override(self, name, args):
         record = override(name, args)
@@ -409,11 +428,17 @@ def digest(prefix, prompt, spec, schema):
 
 
 def call(fn, *args):
-    """Pass only as many positional arguments as fn accepts (prev, item, index)."""
-    code = getattr(fn, "__code__", None)
-    if code is None or code.co_flags & 0x04:
+    """Pass as many positional arguments (prev, item, index) as fn requires; defaulted
+    parameters keep their defaults, so `lambda x, p=p:` still sees its captured p."""
+    try:
+        params = list(inspect.signature(fn).parameters.values())
+    except (TypeError, ValueError):
         return fn(*args)
-    return fn(*args[:code.co_argcount])
+    if any(p.kind == p.VAR_POSITIONAL for p in params):
+        return fn(*args)
+    needed = sum(1 for p in params if p.default is p.empty
+                 and p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD))
+    return fn(*args[:needed])
 
 
 def load_ref(ref):

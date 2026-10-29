@@ -196,6 +196,9 @@ def validate(lane: Lane) -> None:
         usage_error("--mode full-access supports only Devin")
     if lane.web and lane.engine == "devin":
         usage_error("--web supports only codex|grok|claude|gemini")
+    if lane.web and (lane.build_writer_full_access or lane.claude_passthrough_full_access
+                     or lane.codex_passthrough_full_access):
+        usage_error("--web applies only to isolated lanes, not full-access transports")
     if lane.build_writer_full_access:
         if lane.mode != "rw":
             usage_error("--build-writer-full-access requires --mode rw")

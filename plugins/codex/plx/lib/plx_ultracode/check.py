@@ -107,6 +107,8 @@ def lint(tree):
     for node in ast.walk(tree):
         if isinstance(node, BANNED):
             yield node, f"{type(node).__name__} is not allowed in ultracode scripts"
+        elif isinstance(node, ast.ExceptHandler) and node.type is None:
+            yield node, "bare `except:` would swallow stop and script errors: use `except Exception:`"
         elif isinstance(node, ast.Attribute) and node.attr.startswith("_"):
             yield node, f"'.{node.attr}': private attributes are not allowed"
         elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) \
@@ -131,10 +133,17 @@ def defined_names(tree):
 
 
 def late_bound_lambdas(comp):
-    """[lambda: agent(p) for p in ps] calls every lambda with the last p."""
+    """[lambda: agent(p) for p in ps] calls every lambda with the last p. Only lambdas the
+    comprehension collects are deferred; one passed to a call inside it runs right away."""
     loop_vars = {n.id for g in comp.generators for n in ast.walk(g.target)
                  if isinstance(n, ast.Name)}
-    for node in ast.walk(comp):
+    elements = [comp.key, comp.value] if isinstance(comp, ast.DictComp) else [comp.elt]
+    for element in list(elements):
+        if isinstance(element, (ast.Tuple, ast.List)):
+            elements += element.elts
+        elif isinstance(element, ast.Dict):
+            elements += element.values
+    for node in elements:
         if isinstance(node, ast.Lambda):
             params = {a.arg for a in node.args.args + node.args.kwonlyargs}
             used = {n.id for n in ast.walk(node.body) if isinstance(n, ast.Name)}
@@ -166,6 +175,17 @@ def check_schema(schema, root=True, path="$"):
     if root and (schema.get("type") != "object" or not isinstance(schema.get("properties"), dict)):
         raise ValueError("schema root must be {'type': 'object', 'properties': {...}}")
     unknown = set(schema) - KEYWORDS
+    shapes = {"properties": dict, "required": list, "items": dict, "enum": list}
+    for key, kind in shapes.items():
+        if key in schema and not isinstance(schema[key], kind):
+            raise ValueError(f"schema {path}.{key} must be a {kind.__name__}")
+    if not isinstance(schema.get("additionalProperties", True), (bool, dict)):
+        raise ValueError(f"schema {path}.additionalProperties must be a bool or schema")
+    if not all(isinstance(k, str) for k in schema.get("required", [])):
+        raise ValueError(f"schema {path}.required must list property names")
+    for key in ("minItems", "maxItems", "minimum", "maximum"):
+        if key in schema and not _is(schema[key], "number"):
+            raise ValueError(f"schema {path}.{key} must be a number")
     if unknown:
         raise ValueError(f"schema {path} uses unsupported keywords: {', '.join(sorted(unknown))}")
     kinds = schema.get("type", [])
@@ -192,15 +212,20 @@ def _is(value, kind):
                               "null": type(None)}[kind])
 
 
+def _same(a, b):
+    """JSON equality: true is not 1 and false is not 0."""
+    return a == b and isinstance(a, bool) == isinstance(b, bool)
+
+
 def validate(value, schema, path="$"):
     """Path-addressed errors; [] means valid."""
     kind = schema.get("type")
     if kind and not any(_is(value, k) for k in ([kind] if isinstance(kind, str) else kind)):
         return [f"{path}: expected {kind}, got {type(value).__name__}"]
     errors = []
-    if "enum" in schema and value not in schema["enum"]:
+    if "enum" in schema and not any(_same(value, e) for e in schema["enum"]):
         errors.append(f"{path}: not one of {schema['enum']}")
-    if "const" in schema and value != schema["const"]:
+    if "const" in schema and not _same(value, schema["const"]):
         errors.append(f"{path}: must be {schema['const']!r}")
     if isinstance(value, dict):
         errors += [f"{path}: missing '{k}'" for k in schema.get("required", []) if k not in value]
@@ -243,11 +268,17 @@ def extract(text, schema):
             candidates.append(json.loads(chunk))
         except ValueError:
             pass
-    for start in [m.start() for m in re.finditer(r"\{", text)][-200:][::-1]:
+    spans = []
+    for start in [m.start() for m in re.finditer(r"\{", text)][-200:]:
         try:
-            candidates.append(decoder.raw_decode(text, start)[0])
+            value, end = decoder.raw_decode(text, start)
+            spans.append((start, end, value))
         except ValueError:
             pass
+    # Outermost objects first (last one first), then nested ones as a fallback.
+    outer = [v for s, e, v in spans if not any(s2 < s and e <= e2 for s2, e2, _ in spans)]
+    inner = [v for s, e, v in spans if any(s2 < s and e <= e2 for s2, e2, _ in spans)]
+    candidates += outer[::-1] + inner[::-1]
     first_errors = None
     for value in candidates:
         errors = validate(value, schema)

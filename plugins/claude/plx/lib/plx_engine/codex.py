@@ -34,16 +34,14 @@ def run(lane: Lane) -> None:
     flags = ["--json", "--sandbox", sandbox, "-c", "approval_policy=never",
              "--skip-git-repo-check", "-C", lane.repo, "-m", lane.model,
              "-c", f"model_reasoning_effort={lane.effort}", "--ephemeral", "-o", lane.out, "-"]
-    # Codex enables cached web search and the codex_apps connector (search_service.web_run)
-    # by default; lanes get web only with --web. Both run vendor-side, so the sandbox
-    # network stays off either way.
-    if lane.web:
-        flags = ["-c", 'web_search="live"'] + flags
-    else:
-        flags = ["-c", 'web_search="disabled"', "-c", "features.apps=false"] + flags
     if not lane.codex_passthrough_full_access:
-        # Isolated lanes also skip the bundled skill list (~4.5 KB per request).
-        flags = ["--ignore-user-config", "-c", "skills.bundled.enabled=false"] + flags
+        # Isolated lanes skip the bundled skill list (~4.5 KB per request) and the
+        # codex_apps connector (search_service.web_run). Codex also enables cached web
+        # search by default, so lanes get web only with --web. Both run vendor-side;
+        # the sandbox network stays off either way.
+        web = 'web_search="live"' if lane.web else 'web_search="disabled"'
+        flags = ["--ignore-user-config", "-c", "skills.bundled.enabled=false",
+                 "-c", "features.apps=false", "-c", web] + flags
 
     lane.begin(lane.log)
     with open(lane.exec_prompt, "rb") as stdin, open(lane.log, "wb") as log:

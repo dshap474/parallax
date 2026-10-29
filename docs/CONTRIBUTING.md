@@ -18,7 +18,8 @@ Skills carry their complete pipeline inline. Rubric text shared across runs stay
 `prompts/` and is injected by bare rubric name. External engine execution belongs only
 in `plx-engine`. Do not add subagent orchestration to operational pipelines; the
 host-led `orchestrate`, `fanout-and-synthesize`, `adversarial-verification`, and
-`generate-and-filter` skills are the explicit exceptions. Do not add plugin-root
+`generate-and-filter` skills are the explicit exceptions. `ultracode` orchestrates
+engine lanes only, through `plx-ultracode`, which runs every lane via `plx-engine`. Do not add plugin-root
 traversal, repo-local runtime state, hooks, telemetry services, or publishing behavior.
 
 Codex skills use bare capability names (such as `plan`) and `agents/openai.yaml` with implicit invocation

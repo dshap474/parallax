@@ -1,0 +1,337 @@
+"""plx-ultracode command line: run, check, show, stop and list deterministic workflows.
+
+Run state lives outside the repository under the ultracode home, one folder per repo:
+scripts/<name>-<runId>.py plus <runId>/{run.json,journal.jsonl,result.json,lanes/}.
+
+USAGE:
+    from plx_ultracode.cli import main
+    sys.exit(main(["run", "--host", "claude", "--name", "fanout", "--args", "{...}"]))
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import secrets
+import signal
+import subprocess
+import sys
+import time
+import traceback
+
+from .check import CheckError, load
+from .runtime import (CAP, PATTERNS, Cancelled, Run, ScriptError, WorkflowError, override,
+                      read_json)
+
+# --------------------------------------------------------------------------- #
+# Paths
+# --------------------------------------------------------------------------- #
+
+
+def git_root():
+    try:
+        out = subprocess.run(["git", "rev-parse", "--show-toplevel"], stdout=subprocess.PIPE,
+                             stderr=subprocess.DEVNULL, check=True)
+        return out.stdout.decode().strip()
+    except (OSError, subprocess.CalledProcessError):
+        return os.getcwd()
+
+
+def home_for(repo):
+    base = os.environ.get("PLX_ULTRACODE_HOME") or os.path.join(
+        os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"),
+        "parallax", "ultracode")
+    real = os.path.realpath(repo)
+    home = os.path.join(os.path.realpath(base), f"{os.path.basename(real)}-"
+                        f"{hashlib.sha256(real.encode()).hexdigest()[:8]}")
+    if (home + os.sep).startswith(real + os.sep):
+        raise SystemExit(fail(f"ultracode home {home} is inside the repo; set PLX_ULTRACODE_HOME"))
+    return home
+
+
+def fail(message, code=2):
+    print(f"plx-ultracode: {message}", file=sys.stderr)
+    return code
+
+
+# --------------------------------------------------------------------------- #
+# run
+# --------------------------------------------------------------------------- #
+
+
+def parse_args_value(raw):
+    if raw is None:
+        return None
+    if raw.startswith("@"):
+        with open(raw[1:], encoding="utf-8") as handle:
+            raw = handle.read()
+    value = json.loads(raw)
+    if isinstance(value, str) and value.strip()[:1] in "[{":
+        print("warn: --args decoded to a string that looks like JSON; pass the value itself")
+    return value
+
+
+def parse_budget(raw):
+    if raw is None:
+        return None
+    scale = {"k": 1000, "m": 1000000}.get(raw[-1:].lower(), 1)
+    return int(float(raw[:-1] if scale > 1 else raw) * scale)
+
+
+def read_source(opts):
+    if opts.script_path:
+        path = os.path.abspath(opts.script_path)
+        with open(path, encoding="utf-8") as handle:
+            return path, handle.read(), True
+    if opts.name:
+        path = os.path.join(PATTERNS, opts.name + ".py")
+        if not os.path.isfile(path):
+            raise SystemExit(fail(f"no such pattern: {opts.name} (see plx-ultracode list)"))
+        with open(path, encoding="utf-8") as handle:
+            return path, handle.read(), False
+    return "<stdin>", sys.stdin.read(), False
+
+
+def resume_cache(home, run_id, rerun_rw):
+    old = os.path.join(home, run_id)
+    state = read_json(os.path.join(old, "run.json"))
+    if not state:
+        raise SystemExit(fail(f"no run {run_id} for this repo under {home}"))
+    if state.get("status") == "running" and alive(state.get("pid")):
+        raise SystemExit(fail(f"{run_id} is still running: plx-ultracode stop {run_id} first"))
+    cache, started, done = {}, {}, set()
+    with open(os.path.join(old, "journal.jsonl"), encoding="utf-8") as handle:
+        for line in handle:
+            entry = json.loads(line)
+            if entry.get("type") == "result":
+                cache[entry["key"]] = entry["result"]
+                done.add(entry["key"])
+            elif entry.get("type") == "failed":
+                done.add(entry["key"])
+            elif entry.get("type") == "started":
+                started[entry["key"]] = entry
+    torn = [e for k, e in started.items() if k not in done and e.get("mode") == "rw"]
+    if torn and not rerun_rw:
+        lanes = ", ".join(f"{e['label']} ({old}/lanes/{e['agentId']}.log)" for e in torn)
+        raise SystemExit(fail(f"interrupted rw lanes may have left partial edits: {lanes}. "
+                              "Inspect the tree, then pass --rerun-interrupted-rw"))
+    return cache
+
+
+def alive(pid):
+    try:
+        os.kill(int(pid), 0)
+        return True
+    except (OSError, TypeError, ValueError):
+        return False
+
+
+def cmd_run(opts):
+    repo = os.path.realpath(opts.repo or git_root())
+    home = home_for(repo)
+    path, source, in_place = read_source(opts)
+    record = None
+    try:
+        meta, code = load(source, path)
+        args = parse_args_value(opts.args)
+        if opts.name:
+            record = override(meta["name"], args)
+    except CheckError as exc:
+        return fail("script rejected, nothing launched:\n" + "\n".join(exc.problems))
+    except (ValueError, OSError, WorkflowError) as exc:
+        return fail(str(exc))
+    cache = resume_cache(home, opts.resume, opts.rerun_interrupted_rw) if opts.resume else {}
+
+    run_id = "wf_" + secrets.token_hex(5)
+    run_dir = os.path.join(home, run_id)
+    if not in_place:
+        os.makedirs(os.path.join(home, "scripts"), exist_ok=True)
+        path_saved = os.path.join(home, "scripts", f"{meta['name']}-{run_id}.py")
+        with open(path_saved, "w", encoding="utf-8") as handle:
+            handle.write(source)
+        meta, code = load(source, path_saved)
+        path = path_saved
+    run = Run(run_dir, repo, opts.host, args, parse_budget(opts.budget), cache, opts.concurrency)
+    if record:
+        run.overrides.append(record)
+        run.event("override", **record)
+    start = time.time()
+    state = dict(runId=run_id, workflowName=meta["name"], summary=meta["description"],
+                 status="running", pid=os.getpid(), host=opts.host, repo=repo, scriptPath=path,
+                 args=args, phases=meta.get("phases", []), resumedFrom=opts.resume,
+                 startTime=time.strftime("%Y-%m-%dT%H:%M:%S%z"))
+    write_state(run_dir, state)
+    run.event("launched", runId=run_id, name=meta["name"], scriptPath=path, host=opts.host,
+              pid=os.getpid(), resumedFrom=opts.resume,
+              scriptSha=hashlib.sha256(source.encode()).hexdigest())
+    run.say(f"plx-ultracode {run_id} {meta['name']} · {len(meta.get('phases', []))} phases · "
+            f"cap {run.cap} · budget {opts.budget or 'none'} · host {opts.host}")
+    run.say(f"script:  {path}\njournal: {run_dir}/journal.jsonl")
+
+    stopped = []
+    for signum in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(signum, lambda n, _f: (stopped.append(n), run.stop()))
+    result, rc = None, 0
+    try:
+        result = run.execute(meta, code)
+        state["status"] = "completed"
+    except Cancelled:
+        state["status"], rc = "stopped", 128 + (stopped[0] if stopped else signal.SIGTERM)
+    except (Exception, ScriptError) as exc:  # script bug or uncaught exception: resumable
+        run.stop()
+        state["status"], rc = "failed", 1
+        frames = [f for f in traceback.extract_tb(exc.__traceback__)
+                  if f.filename == path or f.filename.startswith(PATTERNS)]
+        trace = "".join(traceback.format_list(frames)) + f"{type(exc).__name__}: {exc}"
+        state["error"] = trace
+        print(trace, file=sys.stderr)
+    state.update(result=result, agentCount=run.count, cachedCount=run.cached,
+                 nullCount=run.nulls, failures=run.failures,
+                 unavailableEngines=sorted(run.unavailable), overrides=run.overrides,
+                 logs=run.logs, webLanes=run.web_lanes, durationMs=int((time.time() - start) * 1000),
+                 outputTokens=run.budget.tokens, tokensUnknownLanes=run.budget.unknown_tokens,
+                 costUsdKnown=round(run.budget.cost, 4), costUnknownLanes=run.budget.unknown_cost)
+    write_state(run_dir, state)
+    write_json(os.path.join(run_dir, "result.json"), state)
+    run.journal.close()
+    print(f"{'✓' if rc == 0 else '✗'} {state['status']} {state['durationMs'] // 1000}s · "
+          f"{run.count} agents ({run.cached} cached, {run.nulls} null) · out "
+          f"{run.budget.tokens} tok (+{run.budget.unknown_tokens} unknown) · "
+          f"${run.budget.cost:.2f} known (+{run.budget.unknown_cost} lanes cost unknown)")
+    print(f"result: {run_dir}/result.json")
+    print(f"resume: plx-ultracode run --host {opts.host} --script-path {path} --resume {run_id}")
+    if rc == 0:
+        text = json.dumps(result, indent=2, ensure_ascii=False, default=str)
+        print("--- result ---\n" + (text if len(text) <= 20000 else
+                                     text[:20000] + f"\n… truncated; full result in result.json"))
+    return rc
+
+
+def write_state(run_dir, state):
+    write_json(os.path.join(run_dir, "run.json"), state)
+
+
+def write_json(path, value):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".tmp", "w", encoding="utf-8") as handle:
+        json.dump(value, handle, indent=2, ensure_ascii=False, default=str)
+    os.replace(path + ".tmp", path)
+
+
+# --------------------------------------------------------------------------- #
+# check, show, stop, list
+# --------------------------------------------------------------------------- #
+
+
+def cmd_check(opts):
+    path, source, _ = read_source(opts)
+    try:
+        meta, _ = load(source, path)
+    except CheckError as exc:
+        return fail("script rejected:\n" + "\n".join(exc.problems))
+    print(json.dumps(meta, indent=2))
+    return 0
+
+
+def cmd_show(opts):
+    run_dir = os.path.join(home_for(os.path.realpath(opts.repo or git_root())), opts.run_id)
+    state = read_json(os.path.join(run_dir, "run.json"))
+    if not state:
+        return fail(f"no run {opts.run_id} for this repo")
+    counts = {}
+    lines = []
+    with open(os.path.join(run_dir, "journal.jsonl"), encoding="utf-8") as handle:
+        for line in handle:
+            lines.append(line.rstrip("\n"))
+            entry = json.loads(line)
+            kind = "cached" if entry.get("cached") else entry.get("type")
+            counts[kind] = counts.get(kind, 0) + 1
+    print(f"{opts.run_id} {state.get('workflowName')} · {state.get('status')} · "
+          f"started {counts.get('started', 0)} · done {counts.get('result', 0)} · "
+          f"cached {counts.get('cached', 0)} · null {counts.get('failed', 0)}")
+    if opts.journal:
+        print("\n".join(lines[-30:]))
+    return 0
+
+
+def cmd_stop(opts):
+    state = read_json(os.path.join(home_for(os.path.realpath(opts.repo or git_root())),
+                                   opts.run_id, "run.json"))
+    if state.get("status") != "running" or not alive(state.get("pid")):
+        return fail(f"{opts.run_id} is not running")
+    os.kill(int(state["pid"]), signal.SIGTERM)
+    print(f"sent SIGTERM to {opts.run_id} (pid {state['pid']})")
+    return 0
+
+
+def cmd_list(opts):
+    if opts.pattern:
+        path = os.path.join(PATTERNS, opts.pattern + ".py")
+        if not os.path.isfile(path):
+            return fail(f"no such pattern: {opts.pattern}")
+        with open(path, encoding="utf-8") as handle:
+            print(handle.read(), end="")
+        return 0
+    for name in sorted(os.listdir(PATTERNS)):
+        if name.endswith(".py"):
+            with open(os.path.join(PATTERNS, name), encoding="utf-8") as handle:
+                meta, _ = load(handle.read(), name)
+            print(f"{meta['name']:<10} {meta['description']}"
+                  + (f"\n{'':<10} use: {meta['whenToUse']}" if meta.get("whenToUse") else ""))
+    home = home_for(os.path.realpath(opts.repo or git_root()))
+    runs = sorted((d for d in (os.listdir(home) if os.path.isdir(home) else [])
+                   if d.startswith("wf_")),
+                  key=lambda d: os.path.getmtime(os.path.join(home, d)))[-10:]
+    if runs:
+        print("\nrecent runs:")
+    for run_id in runs:
+        state = read_json(os.path.join(home, run_id, "run.json"))
+        print(f"  {run_id} {state.get('workflowName')} {state.get('status')}")
+    return 0
+
+
+# --------------------------------------------------------------------------- #
+# Entry point
+# --------------------------------------------------------------------------- #
+
+
+def parser():
+    top = argparse.ArgumentParser(prog="plx-ultracode",
+                                  description="Deterministic multi-engine workflows (Parallax Ultracode)")
+    sub = top.add_subparsers(dest="cmd", required=True)
+    run = sub.add_parser("run", help="run a script (stdin, --script-path or --name)")
+    run.add_argument("--host", choices=["claude", "codex"], required=True)
+    run.add_argument("--repo")
+    run.add_argument("--script-path")
+    run.add_argument("--name", help="a pattern from plx-ultracode list")
+    run.add_argument("--args", help="JSON value, or @file.json")
+    run.add_argument("--budget", help="output-token ceiling, e.g. 500k")
+    run.add_argument("--resume", metavar="RUN_ID")
+    run.add_argument("--rerun-interrupted-rw", action="store_true")
+    run.add_argument("--concurrency", type=int, default=CAP)
+    run.add_argument("stdin", nargs="?", choices=["-"], help="read the script from stdin")
+    check = sub.add_parser("check", help="validate a script; spends nothing")
+    check.add_argument("--script-path")
+    check.add_argument("--name")
+    check.add_argument("stdin", nargs="?", choices=["-"])
+    for name in ("show", "stop"):
+        cmd = sub.add_parser(name)
+        cmd.add_argument("run_id")
+        cmd.add_argument("--repo")
+        if name == "show":
+            cmd.add_argument("--journal", action="store_true")
+    listing = sub.add_parser("list", help="patterns and recent runs; a name prints its source")
+    listing.add_argument("pattern", nargs="?")
+    listing.add_argument("--repo")
+    return top
+
+
+def main(argv):
+    opts = parser().parse_args(argv)
+    try:
+        return {"run": cmd_run, "check": cmd_check, "show": cmd_show, "stop": cmd_stop,
+                "list": cmd_list}[opts.cmd](opts)
+    except SystemExit as exc:
+        return exc.code if isinstance(exc.code, int) else 1

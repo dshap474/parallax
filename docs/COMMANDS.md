@@ -21,6 +21,7 @@ Both packages expose the same core capabilities with platform-native invocation 
 | Verify | `/plx:adversarial-verification` | `$plx:adversarial-verification` | Host-led verifier lanes try to refute claims; only survivors are kept |
 | Generate | `/plx:generate-and-filter` | `$plx:generate-and-filter` | Host-led idea generation, rubric filter, pairwise finalist judging, one recommendation |
 | Multi | `/plx:multi` | `$plx:multi` | The same task on each user-named model in parallel (read-only), then one host synthesis |
+| Ultracode | `/plx:ultracode` | `$plx:ultracode` | The host picks a pattern (fanout, verify, generate/judge, multi, review, loop-until-dry) or writes a script; `plx-ultracode` runs it deterministically as multi-engine lanes with per-lane web, journaled and resumable |
 
 All skills are explicit-only so an expensive pipeline never starts merely because a
 prompt resembles its description. Codex uses `allow_implicit_invocation: false`; Claude

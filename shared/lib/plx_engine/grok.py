@@ -62,6 +62,10 @@ def run(lane: Lane) -> None:
             "--permission-mode", "bypassPermissions", "--sandbox", sandbox,
             "--no-plan", "--no-subagents", "--no-memory", "--no-alt-screen",
             "--output-format", "json", "--prompt-file", prompt]
+    if not lane.web:
+        # Grok enables web search by default. Its read-only sandbox still allows shell
+        # network, so this removes the tools, not all web reach.
+        argv.append("--disable-web-search")
     lane.begin(raw)
     with open(raw, "wb") as out, open(lane.log, "wb") as log:
         rc = run_owned(lane.engine, argv, stdin=subprocess.DEVNULL, stdout=out, stderr=log,

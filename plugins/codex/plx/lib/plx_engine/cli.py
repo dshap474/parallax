@@ -30,7 +30,7 @@ HELP = r"""plx-engine — run a coding engine headless against a repo (Parallax 
 
 Usage:
   plx-engine --engine codex|grok|claude|gemini --mode ro|rw --repo <abs-path> \
-    --prompt-file <file> [--rubric <name>] [--model <m>] [--effort <e>] --stdout
+    --prompt-file <file> [--rubric <name>] [--model <m>] [--effort <e>] [--web] --stdout
   plx-engine --engine devin --mode full-access --repo <abs-path> \
     --prompt-file <file> [--rubric <name>] [--model <m>] --stdout
   plx-engine ... --out <file> --log <file>     (instead of --stdout)
@@ -55,6 +55,8 @@ Flags:
                         give one rubric-free rw Claude passthrough full host access
   --codex-passthrough-full-access
                         give one rubric-free rw Codex passthrough full host access
+  --web                 give the lane the engine's native web search/fetch tools
+                        (codex/grok/claude/gemini; off by default; shell network stays off)
   --model <m>           codex: default gpt-6.1-sol · claude: default claude-opus-5-5 ·
                         grok: default grok-4.7 · devin: default swe-2-high · gemini: auto
   --effort <e>          codex: default medium · claude: default medium ·
@@ -110,6 +112,7 @@ VALUE_FLAGS = {
 }
 SWITCH_FLAGS = {
     "--stdout": "stdout",
+    "--web": "web",
     "--build-writer-full-access": "build_writer_full_access",
     "--claude-passthrough-full-access": "claude_passthrough_full_access",
     "--codex-passthrough-full-access": "codex_passthrough_full_access",
@@ -191,6 +194,8 @@ def validate(lane: Lane) -> None:
         usage_error("Gemini does not support --effort; use --model instead")
     elif lane.mode == "full-access":
         usage_error("--mode full-access supports only Devin")
+    if lane.web and lane.engine == "devin":
+        usage_error("--web supports only codex|grok|claude|gemini")
     if lane.build_writer_full_access:
         if lane.mode != "rw":
             usage_error("--build-writer-full-access requires --mode rw")

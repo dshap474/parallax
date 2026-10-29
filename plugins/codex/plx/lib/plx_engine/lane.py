@@ -142,6 +142,7 @@ class Lane:
     log: str = ""
     usage: str = ""
     stdout: bool = False
+    web: bool = False
     build_writer_full_access: bool = False
     claude_passthrough_full_access: bool = False
     codex_passthrough_full_access: bool = False

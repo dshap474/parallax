@@ -1,7 +1,7 @@
 {
   "name": "plx",
   "version": "0.5.45",
-  "description": "Parallax for Codex: seventeen planning, implementation, review, simplification, KISS principles, goal-preparation, passthrough, initialization, blindspot, multi-model, and multi-agent workflow skills.",
+  "description": "Parallax for Codex: eighteen planning, implementation, review, simplification, KISS principles, goal-preparation, passthrough, initialization, blindspot, multi-model, multi-agent, and deterministic multi-engine workflow (Ultracode) skills.",
   "author": {
     "name": "Daniel Shapiro",
     "url": "https://github.com/dshap474"

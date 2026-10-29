@@ -49,6 +49,7 @@ Start a new Codex session, then use `$plx:dev`.
 | Adversarial verification | `/plx:adversarial-verification` | `$plx:adversarial-verification` |
 | Generate and filter | `/plx:generate-and-filter` | `$plx:generate-and-filter` |
 | Multi-model | `/plx:multi` | `$plx:multi` |
+| Ultracode (auto workflow) | `/plx:ultracode` | `$plx:ultracode` |
 
 Model defaults, override syntax, and per-skill behavior are in
 [Commands](docs/COMMANDS.md). For example, use `$plx:claude use claude-opus-5-5 at

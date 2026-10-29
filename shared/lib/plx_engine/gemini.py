@@ -38,7 +38,7 @@ class _Rejected(Exception):
     pass
 
 
-def write_settings(settings: str, mode: str, repo: str) -> None:
+def write_settings(settings: str, mode: str, repo: str, web: bool = False) -> None:
     """Reject inherited extra workspace roots, then write the system settings file."""
     for source in [Path.home() / ".gemini/settings.json", Path(repo) / ".gemini/settings.json"]:
         if source.exists():
@@ -53,8 +53,12 @@ def write_settings(settings: str, mode: str, repo: str) -> None:
     core = ["read_file", "read_many_files", "list_directory", "glob", "search_file_content"]
     if mode == "rw":
         core += ["replace", "write_file"]
+    allowed = []
+    if web:
+        core += ["google_web_search", "web_fetch"]
+        allowed = ["web_fetch"]  # headless turns cannot answer its confirmation prompt
     Path(settings).write_text(json.dumps({
-        "tools": {"core": core, "allowed": [], "sandbox": True,
+        "tools": {"core": core, "allowed": allowed, "sandbox": True,
                   "discoveryCommand": "", "callCommand": "", "enableHooks": False},
         "context": {"includeDirectories": []}, "mcpServers": {},
         "mcp": {"serverCommand": "", "allowed": ["plx-disabled-" + Path(settings).parent.name]},
@@ -95,7 +99,7 @@ def run(lane: Lane) -> None:
         say("plx-engine: Gemini transport currently requires macOS Seatbelt")
         raise SystemExit(1)
     try:
-        write_settings(settings, lane.mode, lane.repo)
+        write_settings(settings, lane.mode, lane.repo, lane.web)
     except _Rejected as exc:
         say(str(exc))
         raise SystemExit(1)

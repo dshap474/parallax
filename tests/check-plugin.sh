@@ -44,8 +44,8 @@ fi
 _head "Seventeen host-native skills per package"
 claude_count="$(find "$PLX_CLAUDE/skills" -mindepth 2 -maxdepth 2 -name SKILL.md | wc -l | tr -d ' ')"
 codex_count="$(find "$PLX_CODEX/skills" -mindepth 2 -maxdepth 2 -name SKILL.md | wc -l | tr -d ' ')"
-[ "$claude_count" = 17 ] && _pass "Claude skills: 17" || _fail "Claude skills: $claude_count"
-[ "$codex_count" = 17 ] && _pass "Codex skills: 17" || _fail "Codex skills: $codex_count"
+[ "$claude_count" = 18 ] && _pass "Claude skills: 18" || _fail "Claude skills: $claude_count"
+[ "$codex_count" = 18 ] && _pass "Codex skills: 18" || _fail "Codex skills: $codex_count"
 
 for skill in "$PLX_CLAUDE"/skills/*/SKILL.md; do
   name="$(basename "$(dirname "$skill")")"
@@ -94,6 +94,7 @@ for skill in "$PLX_CODEX"/skills/*/SKILL.md; do
     adversarial-verification) display_name="PLX::AdversarialVerification" ;;
     generate-and-filter) display_name="PLX::GenerateAndFilter" ;;
     multi) display_name="PLX::Multi" ;;
+    ultracode) display_name="PLX::Ultracode" ;;
     *) display_name="" ;;
   esac
   if [ -n "$display_name" ] && grep -qx "  display_name: \"$display_name\"" "$metadata"; then

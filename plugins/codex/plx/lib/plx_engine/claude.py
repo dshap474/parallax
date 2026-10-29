@@ -26,6 +26,7 @@ from .lane import (Lane, add, append, emit_stderr, encode, events, grep, list_gu
 # --------------------------------------------------------------------------- #
 
 TOOLS = "Read,Grep,Glob,Bash"
+WEB_TOOLS = ",WebSearch,WebFetch"
 AUTH_PATTERN = "not logged in|please run /login"
 
 SAFE_MODE_INTRO = (
@@ -76,11 +77,13 @@ def flags(lane: Lane) -> list:
     if lane.build_writer_full_access:
         flags += ["--dangerously-skip-permissions", "--tools", TOOLS, "--allowedTools", TOOLS]
     elif not lane.claude_passthrough_full_access:
+        # --web adds the native search/fetch tools; the Bash network allowlist stays empty.
+        tools = TOOLS + WEB_TOOLS if lane.web else TOOLS
         if lane.mode == "ro":
-            flags += ["--permission-mode", "dontAsk", "--tools", TOOLS, "--allowedTools", TOOLS]
+            flags += ["--permission-mode", "dontAsk", "--tools", tools, "--allowedTools", tools]
         else:
-            flags += ["--permission-mode", "acceptEdits", "--tools", TOOLS,
-                      "--allowedTools", TOOLS]
+            flags += ["--permission-mode", "acceptEdits", "--tools", tools,
+                      "--allowedTools", tools]
     if lane.rubric_file:
         flags += ["--append-system-prompt-file", lane.rubric_file]
     return flags

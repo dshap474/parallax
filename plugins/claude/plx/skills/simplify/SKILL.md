@@ -52,7 +52,28 @@ arguing with it. With `report only`, list the findings instead of fixing them.
 Finish with a brief summary of what was fixed and what was skipped (or confirm
 the code was already clean).
 
-Then delete `<tmp>`.
+Then record the run (Trace) and delete `<tmp>`.
+
+## Trace
+
+Before deleting `<tmp>`, save your final report as `<tmp>/report.md` and record the run:
+
+```
+plx-eval finish --skill simplify --host claude --host-model <your model ID> \
+  --repo <repo> --run-dir <tmp> --outcome <pass|fail|partial|aborted> \
+  --verification <pass|fail|not-run> --report-file <tmp>/report.md \
+  --evaluation-file <tmp>/evaluation.json
+```
+
+`<tmp>/evaluation.json` lists every finding the lanes raised, kept or not, with the lanes
+that raised it (output names without `.md`):
+
+```
+{"findings": [{"title": "...", "severity": "...", "lanes": ["..."],
+  "disposition": "accepted|rejected|deferred|not-addressed", "reason": "..."}]}
+```
+
+It does nothing when trace capture is off. If it fails, say so in one line and continue.
 
 Request:
 

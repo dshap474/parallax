@@ -45,6 +45,15 @@ interruption too: requested and served models, wall time, tokens, and vendor-rep
 cost (`null` when the engine does not report it; Codex and Gemini report no cost). Per-engine sandbox and permission settings are described
 in [Architecture](ARCHITECTURE.md#runtime-and-safety).
 
+## Optional trace capture
+
+Set `PLX_TRACE_DB` to an absolute SQLite path, or put a literal `PLX_TRACE_DB=<path>`
+line in `~/.config/parallax/env`. Then `plx-engine` records every launched lane and
+`plx-eval finish` closes each skill run. With neither set, capture is disabled and every
+call is a no-op. Recording is best-effort and never changes an engine's exit code. See
+[Architecture](ARCHITECTURE.md#optional-trace-capture) for grouping, the schema, and
+privacy.
+
 ## Local development install
 
 From the repository root:

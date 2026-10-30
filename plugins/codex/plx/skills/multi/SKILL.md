@@ -65,4 +65,16 @@ substitute another model. Then report:
 4. **Uncertainty:** what remains unresolved.
 
 Weight evidence over vote count. Confirm afterward that `git status` is unchanged, then
-delete `<tmp>`.
+record the run (Trace) and delete `<tmp>`.
+
+## Trace
+
+Before deleting `<tmp>`, save your final report as `<tmp>/report.md` and record the run:
+
+```
+<plugin-root>/bin/plx-eval finish --skill multi --host codex --host-model <your model ID> \
+  --repo <repo> --run-dir <tmp> --outcome <pass|fail|partial|aborted> \
+  --verification <pass|fail|not-run> --report-file <tmp>/report.md
+```
+
+It does nothing when trace capture is off. If it fails, say so in one line and continue.

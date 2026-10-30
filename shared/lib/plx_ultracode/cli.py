@@ -21,8 +21,10 @@ import sys
 import time
 import traceback
 
+from plx_engine import trace
+
 from .check import CheckError, load
-from .runtime import (CAP, PATTERNS, Cancelled, Run, ScriptError, WorkflowError, override,
+from .runtime import (CAP, PATTERNS, ROOT, Cancelled, Run, ScriptError, WorkflowError, override,
                       read_json)
 
 # --------------------------------------------------------------------------- #
@@ -220,6 +222,7 @@ def cmd_run(opts):
                  costUsdKnown=round(run.budget.cost, 4), costUnknownLanes=run.budget.unknown_cost)
     write_state(run_dir, state)
     write_json(os.path.join(run_dir, "result.json"), state)
+    record_trace(state, source)
     run.journal.close()
     print(f"{'✓' if rc == 0 else '✗'} {state['status']} {state['durationMs'] // 1000}s · "
           f"{run.count} agents ({run.cached} cached, {run.nulls} null) · out "
@@ -233,6 +236,22 @@ def cmd_run(opts):
         print("--- result ---\n" + (text if len(text) <= 20000 else
                                      text[:20000] + f"\n… truncated; full result in result.json"))
     return rc
+
+
+def record_trace(state, source):
+    """Opt-in trace capture of the run itself; plx-engine already filed each live lane."""
+    status = state["status"]
+    outcome = {"completed": "partial" if state["nullCount"] else "pass",
+               "stopped": "aborted"}.get(status, "fail")
+    try:
+        trace.finish_run(run_id=state["runId"], skill="ultracode", host=state["host"],
+                         outcome=outcome, verification="not-run", repo=state["repo"],
+                         task=json.dumps(state.get("args"), default=str),
+                         routing_summary=f"{state['workflowName']}: {state['summary']}",
+                         report=json.dumps(state, indent=1, default=str), outcome_detail=status,
+                         host_trace=source, plugin_root=ROOT)
+    except Exception as exc:
+        print(f"plx-ultracode: trace capture failed (non-fatal): {exc}", file=sys.stderr)
 
 
 def write_state(run_dir, state):

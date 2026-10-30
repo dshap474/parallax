@@ -17,10 +17,10 @@ from __future__ import annotations
 import os
 from typing import List
 
-from . import claude, codex, devin, gemini, grok
+from . import claude, codex, devin, gemini, grok, trace
 from .lane import (Interrupted, Lane, abspath, assemble_exec_prompt, clean_temp, emit,
                    init_signals, logical_dir, make_temp_dir, nonempty, read_bytes, say,
-                   warn_served, write_usage)
+                   usage_record, warn_served, write_usage)
 
 # --------------------------------------------------------------------------- #
 # Help text
@@ -327,8 +327,11 @@ def main(argv: List[str]) -> int:
     except Exception as exc:  # wrapper failure: report it like a failed shell step
         say(f"plx-engine: {exc}")
         rc = 1
-    # Exit path: record usage for a launched lane, then remove the temp dir.
+    # Exit path: record usage (and the opt-in trace) for a launched lane, then
+    # remove the temp dir. Neither recorder can change rc.
     if lane.engine in ADAPTERS:
-        write_usage(lane, ADAPTERS[lane.engine].usage, rc)
+        record = usage_record(lane, ADAPTERS[lane.engine].usage, rc)
+        write_usage(lane, record)
+        trace.record_lane(lane, rc, record)
     clean_temp(lane)
     return rc

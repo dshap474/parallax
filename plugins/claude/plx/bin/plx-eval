@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+"""plx-eval — opt-in local SQLite trace capture for Parallax runs.
+
+plx-engine records every launched lane itself; skills call `finish` once at the end.
+Capture is a no-op unless PLX_TRACE_DB (or ~/.config/parallax/env) names a database.
+
+USAGE:
+    plx-eval finish --skill review --run-dir /tmp/plx-review.Ab12Cd --host claude \\
+      --outcome pass --verification pass --report-file /tmp/plx-review.Ab12Cd/report.md
+    plx-eval doctor
+"""
+
+import os
+import sys
+
+# --------------------------------------------------------------------------- #
+# Entry point
+# --------------------------------------------------------------------------- #
+
+# The sync script copies every file under lib/, so never write __pycache__ there.
+sys.dont_write_bytecode = True
+# Resolve symlinks so lib/ is found via a PATH symlink.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "lib"))
+
+from plx_engine.trace import main  # noqa: E402
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

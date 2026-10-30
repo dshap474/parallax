@@ -122,6 +122,7 @@ class Budget:
 class Run:
     def __init__(self, run_dir, repo, host, args, budget, cache, concurrency=CAP):
         self.dir, self.repo, self.host, self.args = run_dir, repo, host, args
+        self.run_id = os.path.basename(run_dir)
         self.budget, self.cache = Budget(budget), cache
         self.cap = max(1, min(concurrency, CAP))
         self.sem = threading.BoundedSemaphore(self.cap)
@@ -234,7 +235,7 @@ class Run:
         if schema is not None:
             brief += SCHEMA_TAIL.format(schema=json.dumps(schema, indent=1))
         try:
-            text = self.lane(aid, brief, spec)
+            text = self.lane(aid, brief, spec, label=label)
             result = text if schema is None else self.structured(aid, text, schema, spec)
         except LaneFailed as exc:
             return self.fail(key, aid, label, exc.reason, str(exc))
@@ -268,7 +269,7 @@ class Run:
 
     # ---- lanes -----------------------------------------------------------------
 
-    def lane(self, aid, brief, spec, retry=True):
+    def lane(self, aid, brief, spec, retry=True, label=""):
         path = os.path.join(self.dir, "lanes", aid)
         with open(path + ".brief.md", "w", encoding="utf-8") as handle:
             handle.write(brief)
@@ -282,8 +283,11 @@ class Run:
         with self.sem, writer:
             if self.cancel.is_set():
                 raise Cancelled()
+            # Opt-in trace capture files this lane under the run, by label and attempt.
+            env = dict(os.environ, PLX_TRACE_RUN=self.run_id, PLX_TRACE_SKILL="ultracode",
+                       PLX_TRACE_LABEL=label or aid, PLX_TRACE_ATTEMPT="2" if not retry else "1")
             with open(path + ".err", "wb") as err:
-                proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL,
+                proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, env=env,
                                         stdout=subprocess.DEVNULL, stderr=err)
             with self.lock:
                 self.live.add(proc)
@@ -302,7 +306,7 @@ class Run:
             raise Cancelled()
         if rc == 1 and retry:
             self.say(f"  ↻ {aid} exit 1, respawning once")
-            return self.lane(aid + "r", brief, spec, retry=False)
+            return self.lane(aid + "r", brief, spec, retry=False, label=label)
         if rc == 2:
             raise ScriptError(f"plx-engine usage error: {tail(path + '.err')}")
         if rc == 3:
@@ -320,7 +324,7 @@ class Run:
         fix = spec._replace(effort="low" if spec.effort else "", mode="ro", rubric="", web=False)
         brief = REPAIR.format(schema=json.dumps(schema, indent=1), errors="\n".join(errors[:20]),
                               text=text[-60000:]) + CONTRACT
-        value, errors = extract(self.lane(aid + "f", brief, fix), schema)
+        value, errors = extract(self.lane(aid + "f", brief, fix, label=f"{aid}:repair"), schema)
         if errors:
             raise LaneFailed("schema", f"schema repair failed: {errors[0]}")
         return value

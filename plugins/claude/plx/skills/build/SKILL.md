@@ -43,7 +43,23 @@ Read the worker report and the diff since the baseline, including new commits. C
 spec coverage and verification evidence. Report failures, missing checks, or unresolved
 decisions as partial or blocked; do not substitute another worker. Build does not
 review; Review owns that. Return changed files, commit hashes, checks and results, and
-residuals to the user or Dev. Delete `<tmp>` when done.
+residuals to the user or Dev. Record the run (Trace), then delete `<tmp>` when done.
+
+## Trace
+
+Before deleting `<tmp>`, save your final report as `<tmp>/report.md` and record the run:
+
+```
+plx-eval finish --skill build --host claude --host-model <your model ID> \
+  --repo <repo> --run-dir <tmp> --outcome <pass|fail|partial|aborted> \
+  --verification <pass|fail|not-run> --report-file <tmp>/report.md
+```
+
+Add `--outcome-detail <baseline-red|research-negative|deferred>` when the run is not
+a plain pass or fail: repository gates already red before the build, an experiment that
+correctly came out negative or untested, or steps left for an operator decision.
+
+It does nothing when trace capture is off. If it fails, say so in one line and continue.
 
 Request:
 

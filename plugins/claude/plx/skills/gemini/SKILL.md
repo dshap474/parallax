@@ -38,7 +38,19 @@ Do not retry with another engine or substitute a host answer.
 ## Finish
 
 On success, return Gemini's final output verbatim, then diff statistics for this run
-only and any validation limitation. Delete `<tmp>`.
+only and any validation limitation. Record the run (Trace), then delete `<tmp>`.
+
+## Trace
+
+Before deleting `<tmp>`, save your final report as `<tmp>/report.md` and record the run:
+
+```
+plx-eval finish --skill gemini --host claude --host-model <your model ID> \
+  --repo <repo> --run-dir <tmp> --outcome <pass|fail|partial|aborted> \
+  --verification <pass|fail|not-run> --report-file <tmp>/report.md
+```
+
+It does nothing when trace capture is off. If it fails, say so in one line and continue.
 
 Request:
 

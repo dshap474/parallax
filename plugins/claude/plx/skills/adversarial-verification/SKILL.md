@@ -33,7 +33,7 @@ plx-engine --engine codex --mode ro --repo <repo> \
 ```
 
 If the host sandbox blocks the engine's network or keychain access, request narrowly
-scoped host approval for the wrapper call; keep its sandbox active. Delete `<tmp>` when
+scoped host approval for the wrapper call; keep its sandbox active. Record the run (Trace), then delete `<tmp>` when
 done.
 
 ## Sizing
@@ -58,6 +58,18 @@ and say so. Stop any remaining lanes before finishing.
 ## Report
 Survivors first, then refuted items with the refuting evidence, then uncertain items
 and what would settle them.
+
+## Trace
+
+Before deleting `<tmp>`, save your final report as `<tmp>/report.md` and record the run:
+
+```
+plx-eval finish --skill adversarial-verification --host claude --host-model <your model ID> \
+  --repo <repo> --run-dir <tmp> --outcome <pass|fail|partial|aborted> \
+  --verification <pass|fail|not-run> --report-file <tmp>/report.md
+```
+
+It does nothing when trace capture is off. If it fails, say so in one line and continue.
 
 ## Per-verifier brief
 Item to refute: <one claim, finding, or output>

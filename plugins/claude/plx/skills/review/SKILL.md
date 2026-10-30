@@ -85,7 +85,28 @@ sandbox. Follow repository instructions for local commits; never publish.
 
 Report scope and lane coverage, confirmed and rejected findings, security status, fixes,
 open decisions, residuals, and verification commands and results. Omit empty sections.
-Delete `<tmp>` when done.
+Record the run (Trace), then delete `<tmp>` when done.
+
+## Trace
+
+Before deleting `<tmp>`, save your final report as `<tmp>/report.md` and record the run:
+
+```
+plx-eval finish --skill review --host claude --host-model <your model ID> \
+  --repo <repo> --run-dir <tmp> --outcome <pass|fail|partial|aborted> \
+  --verification <pass|fail|not-run> --report-file <tmp>/report.md \
+  --evaluation-file <tmp>/evaluation.json
+```
+
+`<tmp>/evaluation.json` lists every finding the lanes raised, kept or not, with the lanes
+that raised it (output names without `.md`):
+
+```
+{"findings": [{"title": "...", "severity": "...", "lanes": ["..."],
+  "disposition": "accepted|rejected|deferred|not-addressed", "reason": "..."}]}
+```
+
+It does nothing when trace capture is off. If it fails, say so in one line and continue.
 
 Request:
 

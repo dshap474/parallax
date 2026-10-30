@@ -11,6 +11,8 @@
 
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/lib.sh"
 SMOKE_DIR="$PLX_ROOT/tests/smoke"
+# Real-model smoke runs still trace (when capture is on), tagged so analysis can drop them.
+export PLX_TRACE_CALLER="${PLX_TRACE_CALLER:-smoke}"
 
 # fixture_dir <name> -> absolute source dir for that fixture.
 fixture_dir() {

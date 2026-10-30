@@ -50,7 +50,19 @@ On failure, surface the diagnostic; exit 3 means the user must authenticate the 
 ## Finish
 
 On success, emit the engine's final output verbatim. If it changed files, append diff
-statistics for this run only, not pre-existing edits. Delete `<tmp>`.
+statistics for this run only, not pre-existing edits. Record the run (Trace), then delete `<tmp>`.
+
+## Trace
+
+Before deleting `<tmp>`, save your final report as `<tmp>/report.md` and record the run:
+
+```
+<plugin-root>/bin/plx-eval finish --skill claude --host codex --host-model <your model ID> \
+  --repo <repo> --run-dir <tmp> --outcome <pass|fail|partial|aborted> \
+  --verification <pass|fail|not-run> --report-file <tmp>/report.md
+```
+
+It does nothing when trace capture is off. If it fails, say so in one line and continue.
 
 Request:
 

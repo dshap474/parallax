@@ -150,7 +150,9 @@ class Lane:
     exec_prompt: str = ""
     tmp_dir: str = ""
     usage_src: str = ""
+    sent_prompt: str = ""
     start_ts: Optional[int] = None
+    start_time: float = 0.0
 
     @property
     def prompts_dir(self) -> str:
@@ -162,7 +164,8 @@ class Lane:
     def begin(self, usage_src: str) -> None:
         """Mark the launch: from here on the exit path records usage."""
         self.usage_src = usage_src
-        self.start_ts = int(time.time())
+        self.start_time = time.time()
+        self.start_ts = int(self.start_time)
 
 
 # --------------------------------------------------------------------------- #
@@ -313,6 +316,7 @@ def write_boundary_prompt(lane: Lane, target: str, intro: Optional[str], guidanc
         data += encode(outro + "\n")
     with open(target, "wb") as handle:
         handle.write(data)
+    lane.sent_prompt = target
 
 
 # --------------------------------------------------------------------------- #
@@ -510,10 +514,10 @@ def warn_served(lane: Lane, parse: Parser) -> None:
         pass
 
 
-def write_usage(lane: Lane, parse: Parser, rc: int) -> None:
-    """Usage is recorded for every launched lane, including failures and interrupts."""
-    if lane.start_ts is None or not lane.usage:
-        return
+def usage_record(lane: Lane, parse: Parser, rc: int) -> Optional[dict]:
+    """Usage of a launched lane, including failures and interrupts; None if never launched."""
+    if lane.start_ts is None:
+        return None
     try:
         seconds = int(time.time()) - lane.start_ts
         data = parse(lane.usage_src) if lane.usage_src else dict(served=[], source="none")
@@ -528,6 +532,15 @@ def write_usage(lane: Lane, parse: Parser, rc: int) -> None:
                       reasoning_tokens=data.get("reasoning"), cost_usd=cost,
                       cost_source="vendor" if cost is not None else "unknown",
                       num_turns=data.get("turns"), source=data.get("source"))
+    except Exception:
+        return None
+    return record
+
+
+def write_usage(lane: Lane, record: Optional[dict]) -> None:
+    if record is None or not lane.usage:
+        return
+    try:
         temporary = Path(lane.usage + ".tmp")
         temporary.write_text(json.dumps(record, indent=2) + "\n")
         os.replace(temporary, lane.usage)

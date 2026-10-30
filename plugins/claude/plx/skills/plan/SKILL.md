@@ -45,7 +45,19 @@ narrowly scoped host approval for the wrapper call; keep its sandbox active.
 Verify material findings against the repository and revise the plan. If the reviewer
 fails, say the plan is unreviewed; do not substitute a model. Present the final plan and
 material review dispositions. When called by Dev, return the plan and its status to Dev.
-Delete `<tmp>` when done.
+Record the run (Trace), then delete `<tmp>` when done.
+
+## Trace
+
+Before deleting `<tmp>`, save your final report as `<tmp>/report.md` and record the run:
+
+```
+plx-eval finish --skill plan --host claude --host-model <your model ID> \
+  --repo <repo> --run-dir <tmp> --outcome <pass|fail|partial|aborted> \
+  --verification <pass|fail|not-run> --report-file <tmp>/report.md
+```
+
+It does nothing when trace capture is off. If it fails, say so in one line and continue.
 
 Request:
 

@@ -93,3 +93,38 @@ MCP, or target-repo `.parallax/` state. The one persistent exception is Ultracod
 home, `~/.local/state/parallax/ultracode/<repo>-<hash>/`, which holds each run's script,
 journal, and lane outputs so runs can resume; `plx-ultracode` refuses a home inside
 the repository.
+
+### Optional trace capture
+
+When `PLX_TRACE_DB` names an absolute SQLite path, Parallax records skill runs and engine
+lanes so routing, model defaults, and reviewer quality can be analyzed later. Capture is
+local and opt-in. Records include the complete task, prompt, trace, and final-output
+text, so treat the database as sensitive. If the variable is unset, the recorder reads a
+literal `PLX_TRACE_DB=` line from `~/.config/parallax/env` (or
+`$XDG_CONFIG_HOME/parallax/env`). That file is parsed, never sourced, and an explicit
+process value wins.
+
+`plx-engine` records each launched lane on its exit path and never changes the exit
+code. A lane row holds:
+- engine, model, effort, mode, rubric, and label;
+- whether it had web, and its attempt number;
+- the exit code and a failure class: quota, model, auth, timeout, interrupted, usage,
+  protocol, or engine;
+- served models, tokens, cost, and turns from the usage record.
+
+A lane joins a run by, in order:
+1. `PLX_TRACE_RUN`, which `plx-ultracode` sets for its lanes;
+2. a `plx-<skill>.<suffix>` prompt directory;
+3. the fresh temp directory holding its prompt.
+
+Any other lane is a standalone run. Each lane-launching skill calls `plx-eval finish`
+once, before deleting its temp directory. That call names the skill and records the
+outcome and the final report. Review and Simplify also record a disposition for every
+finding (`evaluation_json`). `plx-ultracode` records each run itself, with its script
+as the host trace. `PLX_TRACE_CALLER` tags runs that tests or other tools start, so they
+can be excluded from usage analysis.
+
+Connections enable WAL and a five-second busy timeout. Schema version 2 databases migrate
+in place to version 3, which only adds nullable columns. `plx-eval doctor` checks
+integrity and counts. In a sandboxed host shell, the database directory must be
+writable for capture to succeed. If it is not, each lane prints one non-fatal warning.

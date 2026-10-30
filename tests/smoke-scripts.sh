@@ -13,6 +13,8 @@ fi
 REPO="$(make_tmp_repo)"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/plx-smoke.XXXXXX")"
 trap 'rm -rf "$REPO" "$WORK"' EXIT
+# Fake-engine lanes must never reach the user's trace store.
+unset PLX_TRACE_DB
 export XDG_CONFIG_HOME="$WORK/xdg-config"
 mkdir -p "$XDG_CONFIG_HOME"
 echo "package: ${PLX_PACKAGE:-claude} ($PLUGIN_ROOT)"

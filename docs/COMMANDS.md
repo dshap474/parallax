@@ -54,4 +54,5 @@ Safety, full-access, and Git rules are in [Architecture](ARCHITECTURE.md#runtime
 | --- | --- |
 | `plx-engine` | Headless engine wrapper (safety pinned) |
 | `plx-ultracode` | Deterministic multi-engine workflow runtime for `/plx:ultracode` |
+| `plx-eval` | Optional local SQLite trace capture (`PLX_TRACE_DB`): `finish`, `doctor` |
 | `plx-skill` | Print a pipeline skill or reference |

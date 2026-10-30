@@ -6,7 +6,7 @@
 # Usage:
 #   run-smoke.sh                 L1 engine smoke only (cheap, a few tiny calls)
 #   run-smoke.sh --skills        L1 + L2 — every skill end to end (full audit, costs tokens)
-#   run-smoke.sh --skill dev     one skill end to end (L2)
+#   run-smoke.sh --skill review  one skill end to end (L2)
 #   run-smoke.sh --engines       L1 only (explicit)
 #   run-smoke.sh --with-grok ... include grok lanes (off by default)
 #   run-smoke.sh --dry-run ...   prepare fixtures + print commands, run nothing

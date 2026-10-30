@@ -1,4 +1,4 @@
-# Context-only routing initialization must leave the repository unchanged.
+# Context-only help must leave the repository unchanged.
 NEEDS:
 FIXTURE: calc
 TASK:

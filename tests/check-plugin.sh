@@ -41,11 +41,11 @@ fi
 # Skill surfaces and polarity
 # --------------------------------------------------------------------------- #
 
-_head "Seventeen host-native skills per package"
+_head "Thirteen host-native skills per package"
 claude_count="$(find "$PLX_CLAUDE/skills" -mindepth 2 -maxdepth 2 -name SKILL.md | wc -l | tr -d ' ')"
 codex_count="$(find "$PLX_CODEX/skills" -mindepth 2 -maxdepth 2 -name SKILL.md | wc -l | tr -d ' ')"
-[ "$claude_count" = 18 ] && _pass "Claude skills: 18" || _fail "Claude skills: $claude_count"
-[ "$codex_count" = 18 ] && _pass "Codex skills: 18" || _fail "Codex skills: $codex_count"
+[ "$claude_count" = 13 ] && _pass "Claude skills: 13" || _fail "Claude skills: $claude_count"
+[ "$codex_count" = 13 ] && _pass "Codex skills: 13" || _fail "Codex skills: $codex_count"
 
 for skill in "$PLX_CLAUDE"/skills/*/SKILL.md; do
   name="$(basename "$(dirname "$skill")")"
@@ -77,23 +77,18 @@ for skill in "$PLX_CODEX"/skills/*/SKILL.md; do
     _fail "Codex $name missing explicit-only metadata"
   fi
   case "$name" in
-    build) display_name="PLX::Build" ;;
     claude) display_name="PLX::Claude" ;;
     gemini) display_name="PLX::Gemini" ;;
     devin) display_name="PLX::Devin" ;;
-    dev) display_name="PLX::Dev" ;;
     grok) display_name="PLX::Grok" ;;
-    init) display_name="PLX::Init" ;;
-    plan) display_name="PLX::Plan" ;;
+    help) display_name="PLX::Help" ;;
     review) display_name="PLX::Review" ;;
     kiss) display_name="PLX::KISS" ;;
-    orchestrate) display_name="PLX::Orchestrate" ;;
     simplify) display_name="PLX::Simplify" ;;
     unknown-unknowns) display_name="PLX::UnknownUnknowns" ;;
     fanout-and-synthesize) display_name="PLX::FanoutAndSynthesize" ;;
     adversarial-verification) display_name="PLX::AdversarialVerification" ;;
     generate-and-filter) display_name="PLX::GenerateAndFilter" ;;
-    multi) display_name="PLX::Multi" ;;
     ultracode) display_name="PLX::Ultracode" ;;
     *) display_name="" ;;
   esac
@@ -159,17 +154,11 @@ else
 fi
 
 if grep -Eq 'plx-engine|--mode (ro|rw)' \
-     "$PLX_CLAUDE"/skills/{kiss,orchestrate}/SKILL.md \
-     "$PLX_CODEX"/skills/{kiss,orchestrate}/SKILL.md; then
-  _fail "KISS and Orchestrate must remain context-only"
+     "$PLX_CLAUDE"/skills/{kiss,help}/SKILL.md \
+     "$PLX_CODEX"/skills/{kiss,help}/SKILL.md; then
+  _fail "KISS and Help must remain context-only"
 else
-  _pass "KISS and Orchestrate are context-only"
-fi
-if grep -Fq '`gpt-6.1-sol`' \
-     "$PLX_CODEX/skills/orchestrate/SKILL.md"; then
-  _pass "Codex Orchestrate workers default to GPT-6.1 Sol Medium"
-else
-  _fail "Codex Orchestrate worker default drift"
+  _pass "KISS and Help are context-only"
 fi
 
 # Check launch contracts and cross-host copies; prose wording is not a runtime API.
@@ -205,40 +194,11 @@ from pathlib import Path
 
 root = Path(sys.argv[1])
 errors = []
-for host, model, effort in (("claude", "claude-opus-5-5", "medium"), ("codex", "gpt-6.1-sol", "medium")):
-    package = root / "plugins" / host / "plx"
-    build = (package / "skills/build/SKILL.md").read_text()
-    commands = [" ".join(block.replace("\\\n", " ").split())
-                for block in re.findall(r"```[^\n]*\n(.*?)```", build, re.S)]
-    launch = [block for block in commands if "--rubric build-worker" in block]
-    required = (f"--engine {host} --mode rw", "--build-writer-full-access",
-                f"--model {model} --effort {effort}", "--prompt-file <tmp>/writer-brief.md")
-    if len(launch) != 1 or not all(flag in launch[0] for flag in required):
-        errors.append(f"{host}: standalone Build must launch one configured worker")
-    if "--rubric reviewer-" in build or "--require-grok" in build:
-        errors.append(f"{host}: Build must not run its own review")
-    for field in ("## Spec", "## Build run context", "Baseline commit:",
-                  "Pre-existing changes:", "Verification suite:"):
-        if field not in build:
-            errors.append(f"{host}: Build handoff missing {field}")
-    plan = (package / "skills/plan/SKILL.md").read_text()
-    critic = "claude" if host == "codex" else "codex"
-    model = "claude-opus-5-5" if host == "codex" else "gpt-6-astra"
-    commands = [" ".join(block.replace("\\\n", " ").split())
-                for block in re.findall(r"```[^\n]*\n(.*?)```", plan, re.S)]
-    launches = [block for block in commands if "--rubric plan-critic" in block]
-    if len(launches) != 1 or not all(flag in launches[0] for flag in
-        (f"--engine {critic} --mode ro", f"--model {model}", "--rubric plan-critic")):
-        errors.append(f"{host}: Plan must run one opposite-host reviewer")
-    dev = (package / "skills/dev/SKILL.md").read_text()
-    calls = re.findall(r"plx-skill (plan|build|review)\b", dev)
-    if calls != ["plan", "build", "review"] or "plx-engine" in dev:
-        errors.append(f"{host}: Dev must compose Plan, Build, Review in order")
 
 # These workflows differ only in native invocation, model polarity, and host transport.
 # Compare normalized bodies to catch a change shipped to only one host, independently
 # of headings, line wrapping, or the particular wording chosen for shared instructions.
-for name in ("build", "dev", "plan", "review", "unknown-unknowns"):
+for name in ("review", "unknown-unknowns"):
     bodies = []
     for host in ("claude", "codex"):
         body = (root / f"plugins/{host}/plx/skills/{name}/SKILL.md").read_text().split("---", 2)[2]
@@ -246,49 +206,25 @@ for name in ("build", "dev", "plan", "review", "unknown-unknowns"):
         body = re.sub(r"If the host sandbox blocks Claude or Grok network/keychain access,.*?(?:active|transport)\.", "HOST_BOUNDARY", body, flags=re.S)
         body = re.sub(r"For Grok calls,.*?active\.", "HOST_BOUNDARY", body, flags=re.S)
         body = body.replace("<plugin-root>/bin/", "").replace("$plx:", "/plx:")
-        if name == "build":
-            body = body.replace("gpt-6.1-sol", "claude-opus-5-5")
-            body = body.replace("Codex", "Claude").replace("codex", "claude")
-        else:
-            body = body.replace(f"--host {host}", "--host HOST")
-            opposite = "claude" if host == "codex" else "codex"
-            body = body.replace(f"`{opposite}`", "`OPPOSITE`")
-            body = body.replace("request_user_input", "AskUserQuestion")
-            if name == "plan":
-                body = body.replace("claude-opus-5-5", "PLAN_REVIEWER").replace("gpt-6-astra", "PLAN_REVIEWER")
-                body = body.replace(f"--engine {opposite}", "--engine OPPOSITE").replace(f"--require-{opposite}", "--require-OPPOSITE")
-            if name == "dev":
-                body = body.replace("`high`", "`REVIEW_EFFORT`") if host == "codex" else body.replace("`xhigh`", "`REVIEW_EFFORT`")
-            if name == "review":
-                body = body.replace("Codex `gpt-6.1-sol`", "OPPOSITE `MODEL`") if host == "claude" else body.replace("Claude `claude-opus-5-5`", "OPPOSITE `MODEL`", 1)
-                body = body.replace("`/plx:codex`", "`OPPOSITE_PASSTHROUGH`").replace("`/plx:claude`", "`OPPOSITE_PASSTHROUGH`")
+        body = body.replace(f"--host {host}", "--host HOST")
+        opposite = "claude" if host == "codex" else "codex"
+        body = body.replace(f"`{opposite}`", "`OPPOSITE`")
+        body = body.replace("request_user_input", "AskUserQuestion")
+        if name == "review":
+            body = body.replace("Codex `gpt-6.1-sol`", "OPPOSITE `MODEL`") if host == "claude" else body.replace("Claude `claude-opus-5-5`", "OPPOSITE `MODEL`", 1)
+            body = body.replace("`/plx:codex`", "`OPPOSITE_PASSTHROUGH`").replace("`/plx:claude`", "`OPPOSITE_PASSTHROUGH`")
         bodies.append(" ".join(body.split()))
     if bodies[0] != bodies[1]:
         errors.append(f"{name}: host-normalized workflow bodies differ")
 
-template = "skills/plan/references/spec-template.md"
-if (root / "plugins/claude/plx" / template).read_bytes() != (root / "plugins/codex/plx" / template).read_bytes():
-    errors.append("spec templates differ between hosts")
 for error in errors:
     print(error, file=sys.stderr)
 sys.exit(bool(errors))
 PY_CONTRACT
 then
-  _pass "Build launch/handoff contracts and host-normalized workflow parity"
+  _pass "host-normalized workflow parity"
 else
-  _fail "Build launch/handoff or host workflow parity drift"
-fi
-
-plan_brief_ok=1
-for host in claude codex; do
-  for field in '## Draft plan' '### Original request' '### Confirmed decisions' '### Candidate plan'; do
-    grep -Fq "$field" "$PLX_ROOT/plugins/$host/plx/skills/plan/SKILL.md" || plan_brief_ok=0
-  done
-done
-if [ "$plan_brief_ok" -eq 1 ]; then
-  _pass "Plan critic brief keeps its structured fields"
-else
-  _fail "Plan critic brief field drift"
+  _fail "host workflow parity drift"
 fi
 
 # --------------------------------------------------------------------------- #
@@ -349,17 +285,17 @@ for package in "$PLX_CLAUDE" "$PLX_CODEX"; do
   for tool in plx-engine plx-skill; do
     [ -x "$package/bin/$tool" ] && _pass "$label bin/$tool" || _fail "$label bin/$tool"
   done
-  for rubric in plan-critic build-worker reviewer-correctness reviewer-cleanup reviewer-structural reviewer-security simplify-reuse simplify-simplification simplify-efficiency simplify-altitude; do
+  for rubric in reviewer-correctness reviewer-cleanup reviewer-structural reviewer-security simplify-reuse simplify-simplification simplify-efficiency simplify-altitude; do
     [ -s "$package/prompts/$rubric.md" ] || _fail "$label missing rubric $rubric"
   done
 done
 
 if find "$PLX_CLAUDE/skills" "$PLX_CODEX/skills" -name SKILL.md \
-     ! -path '*/skills/orchestrate/SKILL.md' -print0 |
+     -print0 |
      xargs -0 grep -Eqi 'use subagents|spawn (a |an )?subagent'; then
-  _fail "a skill besides Orchestrate instructs subagent orchestration"
+  _fail "a skill instructs open-ended subagent orchestration"
 else
-  _pass "subagent orchestration is isolated to Orchestrate"
+  _pass "no skill instructs open-ended subagent orchestration"
 fi
 if find "$PLX_ROOT/plugins" -type d -name .parallax | grep -q .; then
   _fail "repo-local runtime state exists"
@@ -371,8 +307,8 @@ if grep -RE '^[[:space:]]*[^#].*(dangerously-bypass-approvals-and-sandbox|--yolo
   _fail "forbidden approvals-and-sandbox bypass in shared runtime"
 elif [ "$(grep -RF -- 'danger-full-access' "$PLX_ROOT/shared/bin" "$PLX_ROOT/shared/lib" | wc -l)" -ne 1 ] ||
      [ "$(grep -Fc 'sandbox = "danger-full-access"' "$PLX_ROOT/shared/lib/plx_engine/codex.py")" -ne 1 ] ||
-     [ "$(grep -RF -- '--dangerously-skip-permissions' "$PLX_ROOT/shared/bin" "$PLX_ROOT/shared/lib" | wc -l)" -ne 2 ] ||
-     [ "$(grep -Fc 'flags += ["--dangerously-skip-permissions"' "$PLX_ROOT/shared/lib/plx_engine/claude.py")" -ne 2 ] ||
+     [ "$(grep -RF -- '--dangerously-skip-permissions' "$PLX_ROOT/shared/bin" "$PLX_ROOT/shared/lib" | wc -l)" -ne 1 ] ||
+     [ "$(grep -Fc 'flags += ["--dangerously-skip-permissions"' "$PLX_ROOT/shared/lib/plx_engine/claude.py")" -ne 1 ] ||
      find "$PLX_ROOT/shared/bin" "$PLX_ROOT/shared/lib" -type f ! -name codex.py ! -name claude.py -exec \
        grep -El 'danger-full-access|dangerously-skip-permissions' {} + | grep -q .; then
   _fail "explicit full-access runtime boundary drift"
@@ -382,7 +318,7 @@ elif ! grep -Fq -- '"--permission-mode", "dangerous"' "$PLX_ROOT/shared/lib/plx_
      ! grep -Fq 'usage_error("--mode full-access supports only Devin")' "$PLX_ROOT/shared/lib/plx_engine/cli.py"; then
   _fail "Devin full-access transport boundary drift"
 else
-  _pass "full access is explicit for Build, opposite-host passthroughs, and Devin"
+  _pass "full access is explicit for opposite-host passthroughs and Devin"
 fi
 if grep -RE '^[[:space:]]*[^#].*rm[[:space:]]+-rf' \
      "$PLX_ROOT/shared/bin" "$PLX_ROOT/shared/lib" "$PLX_ROOT/plugins/claude/plx/bin" \
@@ -413,13 +349,13 @@ else
   _fail "smoke harness silently accepted a positional package selector"
 fi
 
-explain_output="$("$PLX_ROOT/tests/explain-skill.sh" codex dev)"
-if printf '%s\n' "$explain_output" | grep -q 'plx-skill plan' &&
-   printf '%s\n' "$explain_output" | grep -q 'plx-skill build' &&
-   printf '%s\n' "$explain_output" | grep -q 'plx-skill review'; then
-  _pass "skill explanation shows Dev composition"
+explain_output="$("$PLX_ROOT/tests/explain-skill.sh" codex review)"
+if printf '%s\n' "$explain_output" | grep -q 'plx-engine --engine' &&
+   printf '%s\n' "$explain_output" | grep -q 'reviewer-correctness' &&
+   printf '%s\n' "$explain_output" | grep -q 'plx-eval finish'; then
+  _pass "skill explanation shows the Review launch and trace steps"
 else
-  _fail "skill explanation omitted Dev composition"
+  _fail "skill explanation omitted the Review launch or trace steps"
 fi
 
 summary

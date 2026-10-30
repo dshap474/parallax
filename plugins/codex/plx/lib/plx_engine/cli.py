@@ -48,9 +48,6 @@ Flags:
   --repo <dir>          absolute path to the target repo (required)
   --prompt-file <file>  file containing the brief/spec (required)
   --rubric <name>       lane rubric to inject (a file name under prompts/, no .md)
-  --build-writer-full-access
-                        allow one rw build-worker-rubric Codex/Claude lane to write
-                        Git metadata; invalid for ro, Grok, or other rubrics
   --claude-passthrough-full-access
                         give one rubric-free rw Claude passthrough full host access
   --codex-passthrough-full-access
@@ -113,7 +110,6 @@ VALUE_FLAGS = {
 SWITCH_FLAGS = {
     "--stdout": "stdout",
     "--web": "web",
-    "--build-writer-full-access": "build_writer_full_access",
     "--claude-passthrough-full-access": "claude_passthrough_full_access",
     "--codex-passthrough-full-access": "codex_passthrough_full_access",
 }
@@ -196,23 +192,13 @@ def validate(lane: Lane) -> None:
         usage_error("--mode full-access supports only Devin")
     if lane.web and lane.engine == "devin":
         usage_error("--web supports only codex|grok|claude|gemini")
-    if lane.web and (lane.build_writer_full_access or lane.claude_passthrough_full_access
-                     or lane.codex_passthrough_full_access):
+    if lane.web and (lane.claude_passthrough_full_access or lane.codex_passthrough_full_access):
         usage_error("--web applies only to isolated lanes, not full-access transports")
-    if lane.build_writer_full_access:
-        if lane.mode != "rw":
-            usage_error("--build-writer-full-access requires --mode rw")
-        if lane.rubric != "build-worker":
-            usage_error("--build-writer-full-access requires --rubric build-worker")
-        if lane.engine not in ("codex", "claude"):
-            usage_error("--build-writer-full-access supports only codex or claude")
     if lane.claude_passthrough_full_access:
-        if not (lane.engine == "claude" and lane.mode == "rw" and not lane.rubric
-                and not lane.build_writer_full_access):
+        if not (lane.engine == "claude" and lane.mode == "rw" and not lane.rubric):
             usage_error("--claude-passthrough-full-access requires rubric-free Claude --mode rw")
     if lane.codex_passthrough_full_access:
-        if not (lane.engine == "codex" and lane.mode == "rw" and not lane.rubric
-                and not lane.build_writer_full_access):
+        if not (lane.engine == "codex" and lane.mode == "rw" and not lane.rubric):
             usage_error("--codex-passthrough-full-access requires rubric-free Codex --mode rw")
     if not os.path.isdir(lane.repo):
         usage_error(f"repo not found: {lane.repo}")

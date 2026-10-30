@@ -76,7 +76,7 @@ batch those questions. For report-only requests, deliver findings and a repair p
 After every lane has returned, apply confirmed, unambiguous remedies in one bounded fix
 round, including approved answers. Fix failures your edits introduce and rerun affected
 checks until they pass or a concrete blocker remains. Preserve unrelated edits. Leave
-build-sized remedies and unrelated issues as residuals and recommend `$plx:build`.
+build-sized remedies and unrelated issues as named residuals.
 Re-read your diff and run the relevant repository checks. Never `uv run` inside a
 sandbox. Follow repository instructions for local commits; never publish.
 

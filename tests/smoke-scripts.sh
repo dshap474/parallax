@@ -494,21 +494,14 @@ assert_contains "model_reasoning_effort=medium" "$fake_codex_args" "Codex effort
 assert_contains "approval_policy=never" "$fake_codex_args" "Codex headless approval policy is explicit"
 assert_contains "workspace-write" "$fake_codex_args" "Codex rw uses workspace-write sandbox"
 
-PATH="$fake_bin:$PATH" PLX_CODEX_ARGS_FILE="$fake_codex_args" \
-  "$PLUGIN_ROOT/bin/plx-engine" --engine codex --mode rw --repo "$REPO" \
-  --prompt-file "$fake_prompt" --rubric build-worker --build-writer-full-access \
-  --out "$fake_out" --log "$fake_log" >/dev/null
+"$PLUGIN_ROOT/bin/plx-engine" --engine codex --mode rw --repo "$REPO" \
+  --prompt-file "$fake_prompt" --build-writer-full-access \
+  --out "$fake_out" --log "$fake_log" >/dev/null 2>&1
 rc=$?
-if [ "$rc" -eq 0 ]; then
-  _pass "Codex Build writer full-access invocation exits 0"
+if [ "$rc" -eq 2 ]; then
+  _pass "the retired Build writer full-access flag is rejected"
 else
-  _fail "Codex Build writer full-access invocation exits $rc"
-fi
-assert_contains "danger-full-access" "$fake_codex_args" "Codex Build writer receives full-access sandbox"
-if grep -qF -- '--dangerously-bypass-approvals-and-sandbox' "$fake_codex_args"; then
-  _fail "Codex Build writer bypasses approvals and sandbox"
-else
-  _pass "Codex Build writer does not use the approvals-and-sandbox bypass"
+  _fail "the retired Build writer full-access flag expected exit 2, got $rc"
 fi
 
 PATH="$fake_bin:$PATH" PLX_CODEX_ARGS_FILE="$fake_codex_args" \
@@ -536,45 +529,6 @@ for invalid in 'claude rw' 'codex ro' 'codex rw worker'; do
     _fail "Codex passthrough full access accepted $invalid (exit $rc)"
   fi
 done
-
-PATH="$fake_bin:$PATH" PLX_CODEX_ARGS_FILE="$fake_codex_args" \
-  "$PLUGIN_ROOT/bin/plx-engine" --engine codex --mode rw --repo "$REPO" \
-  --prompt-file "$fake_prompt" --rubric build-worker --build-writer-full-access \
-  --out "$fake_out" --log "$fake_log" >/dev/null
-rc=$?
-if [ "$rc" -eq 0 ]; then
-  _pass "Codex build-worker full-access invocation exits 0"
-else
-  _fail "Codex build-worker full-access invocation exits $rc"
-fi
-
-"$PLUGIN_ROOT/bin/plx-engine" --engine codex --mode ro --repo "$REPO" \
-  --prompt-file "$fake_prompt" --rubric build-worker --build-writer-full-access \
-  --out "$fake_out" --log "$fake_log" >/dev/null 2>&1
-rc=$?
-if [ "$rc" -eq 2 ]; then
-  _pass "Build writer full access rejects read-only mode"
-else
-  _fail "Build writer full access in read-only mode expected exit 2, got $rc"
-fi
-"$PLUGIN_ROOT/bin/plx-engine" --engine codex --mode rw --repo "$REPO" \
-  --prompt-file "$fake_prompt" --rubric reviewer-correctness --build-writer-full-access \
-  --out "$fake_out" --log "$fake_log" >/dev/null 2>&1
-rc=$?
-if [ "$rc" -eq 2 ]; then
-  _pass "Build writer full access rejects reviewer rubrics"
-else
-  _fail "Build writer full access with reviewer rubric expected exit 2, got $rc"
-fi
-"$PLUGIN_ROOT/bin/plx-engine" --engine grok --mode rw --repo "$REPO" \
-  --prompt-file "$fake_prompt" --rubric build-worker --build-writer-full-access \
-  --out "$fake_out" --log "$fake_log" >/dev/null 2>&1
-rc=$?
-if [ "$rc" -eq 2 ]; then
-  _pass "Build writer full access rejects Grok"
-else
-  _fail "Build writer full access with Grok expected exit 2, got $rc"
-fi
 
 PATH="$fake_bin:$PATH" PLX_CODEX_ARGS_FILE="$fake_codex_args" \
   "$PLUGIN_ROOT/bin/plx-engine" --engine codex --mode ro --repo "$REPO" \
@@ -693,22 +647,6 @@ fi
 PATH="$fake_bin:$PATH" PLX_CLAUDE_ARGS_FILE="$fake_claude_args" \
   PLX_CLAUDE_PROMPT_FILE="$fake_claude_prompt" \
   "$PLUGIN_ROOT/bin/plx-engine" --engine claude --mode rw --repo "$REPO" \
-  --prompt-file "$fake_prompt" --rubric build-worker --build-writer-full-access \
-  --out "$fake_out" --log "$fake_log" >/dev/null 2>&1
-rc=$?
-if [ "$rc" -eq 0 ]; then
-  _pass "Claude Build writer full-access invocation exits 0"
-else
-  _fail "Claude Build writer full-access invocation exits $rc"
-fi
-assert_contains "--dangerously-skip-permissions" "$fake_claude_args" "Claude Build writer bypasses host permission prompts"
-assert_contains '"enabled":false' "$fake_claude_args" "Claude Build writer disables the Claude sandbox"
-assert_contains "only so this standalone Build worker can write repository Git metadata and launch its packaged review lanes" \
-  "$fake_claude_prompt" "Claude full-access prompt preserves the task authority boundary"
-
-PATH="$fake_bin:$PATH" PLX_CLAUDE_ARGS_FILE="$fake_claude_args" \
-  PLX_CLAUDE_PROMPT_FILE="$fake_claude_prompt" \
-  "$PLUGIN_ROOT/bin/plx-engine" --engine claude --mode rw --repo "$REPO" \
   --prompt-file "$fake_prompt" --claude-passthrough-full-access \
   --out "$fake_out" --log "$fake_log" >/dev/null 2>&1
 rc=$?
@@ -792,10 +730,10 @@ rmdir "$REPO/ignored-guidance" "$REPO/untracked-guidance" \
 
 _head "plx-skill prints a pipeline skill"
 out="$WORK/skill.txt"
-"$PLUGIN_ROOT/bin/plx-skill" dev > "$out" 2>&1
+"$PLUGIN_ROOT/bin/plx-skill" review > "$out" 2>&1
 rc=$?
 if [ "$rc" -eq 0 ]; then _pass "exits 0"; else _fail "exit $rc"; fi
-if cmp -s "$out" "$PLUGIN_ROOT/skills/dev/SKILL.md"; then
+if cmp -s "$out" "$PLUGIN_ROOT/skills/review/SKILL.md"; then
   _pass "emits the complete source skill"
 else
   _fail "skill output differs from its source"
@@ -815,8 +753,8 @@ if "$PLUGIN_ROOT/bin/plx-skill" no-such-skill >/dev/null 2>&1; then
 else
   _pass "non-zero exit on unknown skill"
 fi
-if "$PLUGIN_ROOT/bin/plx-skill" team-dev >/dev/null 2>&1; then
-  _fail "should reject a retired skill name (team-dev shipped in no release)"
+if "$PLUGIN_ROOT/bin/plx-skill" dev >/dev/null 2>&1; then
+  _fail "should reject a retired skill name (dev)"
 else
   _pass "non-zero exit on retired skill name"
 fi

@@ -78,7 +78,7 @@ for host in claude codex; do
       --prompt-file "$WORK/prompt.md" --model test-model --stdout > "$WORK/answer" 2> "$WORK/error" || rc=$?
     [ "$rc" -eq "$expected" ] && [ ! -s "$WORK/answer" ]
   done
-  for args in '--effort high' '--mode full-access' '--build-writer-full-access'; do
+  for args in '--effort high' '--mode full-access' '--codex-passthrough-full-access'; do
     rc=0
     # Deliberate splitting of constant test arguments.
     TEST_MODE=ro "$engine" --engine gemini --mode ro --repo "$WORK/repo" \

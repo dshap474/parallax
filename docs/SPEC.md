@@ -15,7 +15,7 @@ scripts/sync-shared.sh
 ```
 
 Both manifests use plugin name `plx` and version `0.5.45`. Both marketplaces use
-`parallax-marketplace` and point to their platform package. Each package contains eighteen
+`parallax-marketplace` and point to their platform package. Each package contains thirteen
 skills and no hooks, agents/subagents, MCP servers, apps, or repo-local runtime store.
 
 ## Package contracts
@@ -34,17 +34,16 @@ skills and no hooks, agents/subagents, MCP servers, apps, or repo-local runtime 
 
 ## Runtime contracts
 
-Brief headers are `## Draft plan`, `## Review brief`, `## Simplify brief`, or `## Spec`,
-matching the injected rubric. Plans carry the original request, confirmed decisions,
-candidate plan, and an observable done condition. Review hosts may read code to
+Brief headers are `## Review brief` or `## Simplify brief`, matching the injected
+rubric. Review hosts may read code to
 establish scope before sending the same neutral brief to every reviewer. No skill
 constructs a raw external-engine command.
 
 ## Acceptance
 
 `bash tests/run.sh` must validate both manifests and marketplaces, version agreement,
-eighteen-skill inventories, explicit-only platform metadata, engine polarity, Simplify
-shape, the context-only skill contracts, Plan/Build/Review routing and security triggers,
+thirteen-skill inventories, explicit-only platform metadata, engine polarity, Simplify
+shape, the context-only skill contracts, Review routing and security triggers,
 executable wrappers, rubric resolution, shared-copy agreement, fake-engine safety flags
 and current result envelopes, and cleanup confinement. The official Claude validator and an isolated Codex CLI
 install with exact source/cache comparison must also pass.

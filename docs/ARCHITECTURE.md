@@ -13,8 +13,7 @@ Claude Code host                         Codex host
 
 ## Host responsibilities
 
-The current host authors plans, delegates Build, synthesizes Review and Simplify
-findings, applies confirmed fixes, and performs the final gate. Each headless lane is
+The current host synthesizes Review and Simplify findings, applies confirmed fixes, and performs the final gate. Each headless lane is
 one isolated `plx-engine` process. Model defaults per skill are listed in
 [Commands](COMMANDS.md).
 
@@ -30,13 +29,11 @@ platform-specific because invocation syntax, host tools, and review polarity dif
 
 ## Pipeline
 
-`plan`, `build`, and `review` are separate workflows; `dev` runs them in sequence.
-Plan and Review lanes are read-only. Build requires an accepted spec and delegates it to
-one fresh same-host worker with no fallback writer. Review verifies lane findings and
+Review lanes are read-only. Review verifies lane findings and
 the host fixes confirmed ones; behavior-changing or ambiguous findings go back to the
 user. Simplify runs four read-only dimensions (reuse, simplification, efficiency,
 altitude) and the host applies the smallest safe changes; it complements correctness
-review. `kiss`, `orchestrate`, and `init` load context only and launch no lanes.
+review. `kiss` and `help` load context only and launch no lanes.
 
 ## Runtime and safety
 
@@ -76,16 +73,13 @@ sandbox still allows shell network, so a Grok lane without `--web` can reach the
 Every engine runs as an owned child: SIGTERM/SIGINT to the wrapper stops the engine
 and still writes the lane's usage record (see [Requirements](REQUIREMENTS.md#engine-contract)).
 
-Full host access exists on exactly three paths: the single standalone Build worker
-(`rw` `build-worker` lane, so it can write Git metadata and launch review lanes), the
-explicit rubric-free opposite-host passthroughs (`/plx:codex`, `$plx:claude`), and the
-Devin passthrough. Full access is a transport setting. It never expands the accepted
-spec or user request, and never authorizes publication or external mutations.
+Full host access exists on exactly two paths: the explicit rubric-free opposite-host
+passthroughs (`/plx:codex`, `$plx:claude`) and the Devin passthrough. Full access is a
+transport setting. It never expands the user request, and never authorizes publication or external mutations.
 Questions and reviews sent to full-access engines carry a no-edit instruction that no
 sandbox enforces.
 
-Standalone Build may create local commits that its accepted spec or the target
-repository's instructions require, staging only Build-owned work. No skill pushes,
+No skill pushes,
 opens a pull request, merges, tags, releases, deploys, or publishes without separate
 authority. Runtime briefs, logs, and outputs live in `plx-`-prefixed temp directories
 removed by the engine's confined, non-recursive cleanup. Parallax adds no hooks, telemetry,

@@ -1,0 +1,6 @@
+interface:
+  display_name: "PLX::Help"
+  short_description: "Load the Parallax skill map and defaults"
+  default_prompt: "Use $plx:help to load the Parallax skill map and model defaults into context."
+policy:
+  allow_implicit_invocation: false

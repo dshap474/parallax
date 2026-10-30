@@ -2,7 +2,7 @@
 
 Isolated lanes ignore the user's Codex config and bundled skills; the sandbox is
 read-only for `ro`, workspace-write for `rw`, and full access only for the
-explicit Build writer or Codex passthrough. Never the approvals-and-sandbox bypass.
+explicit Codex passthrough. Never the approvals-and-sandbox bypass.
 
 USAGE:
     from plx_engine import codex
@@ -24,7 +24,7 @@ AUTH_PATTERN = "not logged in|401 unauthorized|codex login|invalid api key"
 
 
 def run(lane: Lane) -> None:
-    if lane.build_writer_full_access or lane.codex_passthrough_full_access:
+    if lane.codex_passthrough_full_access:
         sandbox = "danger-full-access"
     elif lane.mode == "ro":
         sandbox = "read-only"

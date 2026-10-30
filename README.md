@@ -17,7 +17,7 @@ claude plugin marketplace add dshap474/parallax
 claude plugin install plx@parallax-marketplace
 ```
 
-Start a new Claude Code session, then use `/plx:dev`.
+Start a new Claude Code session, then use `/plx:help`.
 
 ### Codex
 
@@ -26,29 +26,24 @@ codex plugin marketplace add dshap474/parallax
 codex plugin add plx@parallax-marketplace
 ```
 
-Start a new Codex session, then use `$plx:dev`.
+Start a new Codex session, then use `$plx:help`.
 
 ## Capabilities
 
 | Capability | Claude Code | Codex |
 | --- | --- | --- |
-| Plan | `/plx:plan` | `$plx:plan` |
-| Build | `/plx:build` | `$plx:build` |
 | Review and fix | `/plx:review` | `$plx:review` |
 | Simplify and fix | `/plx:simplify` | `$plx:simplify` |
 | KISS principles | `/plx:kiss` | `$plx:kiss` |
-| Orchestrator posture | `/plx:orchestrate` | `$plx:orchestrate` |
-| Full pipeline | `/plx:dev` | `$plx:dev` |
 | Opposite-engine passthrough | `/plx:codex` | `$plx:claude` |
 | Grok passthrough | `/plx:grok` | `$plx:grok` |
 | Gemini passthrough | `/plx:gemini` | `$plx:gemini` |
 | Devin passthrough | `/plx:devin` | `$plx:devin` |
-| Session primer | `/plx:init` | `$plx:init` |
+| Skill map | `/plx:help` | `$plx:help` |
 | Blindspot work | `/plx:unknown-unknowns` | `$plx:unknown-unknowns` |
 | Fanout and synthesize | `/plx:fanout-and-synthesize` | `$plx:fanout-and-synthesize` |
 | Adversarial verification | `/plx:adversarial-verification` | `$plx:adversarial-verification` |
 | Generate and filter | `/plx:generate-and-filter` | `$plx:generate-and-filter` |
-| Multi-model | `/plx:multi` | `$plx:multi` |
 | Ultracode (auto workflow) | `/plx:ultracode` | `$plx:ultracode` |
 
 Model defaults, override syntax, and per-skill behavior are in
@@ -58,8 +53,7 @@ Claude Code. See the [Claude model list](https://platform.claude.com/docs/en/mod
 [Codex model list](https://learn.chatgpt.com/docs/models), and
 [Gemini CLI documentation](https://geminicli.com/docs/).
 
-The standalone Build worker, the opposite-host passthroughs, and the Devin passthrough
-run with full host access; every other lane is read-only or workspace-confined. See
+The opposite-host passthroughs and the Devin passthrough run with full host access; every other lane is read-only or workspace-confined. See
 [Architecture](docs/ARCHITECTURE.md#runtime-and-safety).
 
 ## Repository layout

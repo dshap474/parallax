@@ -33,12 +33,6 @@ SAFE_MODE_INTRO = (
     "Safe mode disables automatic project customization. Before inspecting or changing a "
     "path, read the listed guidance that governs it. Root files apply repo-wide; nested "
     "files and .claude/rules apply only to their subtree or declared paths.")
-BUILD_WRITER_OUTRO = (
-    "Full host access is enabled only so this standalone Build worker can write repository "
-    "Git metadata and launch its packaged review lanes. It does not expand task authority: "
-    "work only inside this repository, follow the accepted spec and repository guidance, "
-    "and do not publish or mutate external systems unless the spec explicitly authorizes "
-    "the exact action and target. Direct Edit and Write tools are unavailable.")
 PASSTHROUGH_OUTRO = (
     "Full host access is available for this explicit Claude passthrough. Use it only as "
     "needed for the user request. Follow repository guidance. Do not publish or change "
@@ -50,8 +44,7 @@ RO_OUTRO = ("Read-only: use Bash only to inspect (git, diff, search, read-only s
 
 
 def settings(lane: Lane) -> str:
-    full_access = lane.build_writer_full_access or lane.claude_passthrough_full_access
-    if full_access:
+    if lane.claude_passthrough_full_access:
         return '{"sandbox":{"enabled":false}}'
     filesystem = ""
     if lane.mode == "ro":
@@ -74,9 +67,7 @@ def flags(lane: Lane) -> list:
         flags += ["--dangerously-skip-permissions"]
     else:
         flags += ["--safe-mode", "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}']
-    if lane.build_writer_full_access:
-        flags += ["--dangerously-skip-permissions", "--tools", TOOLS, "--allowedTools", TOOLS]
-    elif not lane.claude_passthrough_full_access:
+    if not lane.claude_passthrough_full_access:
         # --web adds the native search/fetch tools; the Bash network allowlist stays empty.
         tools = TOOLS + WEB_TOOLS if lane.web else TOOLS
         if lane.mode == "ro":
@@ -90,8 +81,6 @@ def flags(lane: Lane) -> list:
 
 
 def outro(lane: Lane) -> str:
-    if lane.build_writer_full_access:
-        return BUILD_WRITER_OUTRO
     if lane.claude_passthrough_full_access:
         return PASSTHROUGH_OUTRO
     return RW_OUTRO if lane.mode == "rw" else RO_OUTRO

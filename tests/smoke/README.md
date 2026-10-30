@@ -14,7 +14,7 @@ just that it's wired correctly.
 | Layer | What it exercises | How | Cost |
 |---|---|---|---|
 | **L1 — engines** | `bin/plx-engine` actually drives each CLI (codex, claude; grok opt-in); `--mode ro` stays read-only and `--rubric` injection lands (the reviewer finds the seeded bug); `--mode rw` edits land in-repo and are correct | pure shell drives the wrapper | tiny (2 calls/engine) |
-| **L2 — skills** | each `/plx:*` skill runs start→finish (plan → red-team → build → review lanes → fixes → gate, etc.) | selected headless host per skill | real (a full pipeline per skill) |
+| **L2 — skills** | each `/plx:*` skill runs start→finish (review lanes → verification → fixes → gate, etc.) | selected headless host per skill | real (a full pipeline per skill) |
 
 L2 defaults to `plugins/claude/plx` via `--plugin-dir`. Set `PLX_PACKAGE=codex` to
 run the Codex host through packaged `plx-engine`, with an explicit instruction to read
@@ -47,16 +47,16 @@ answers, and logs are retained in the printed temporary directory. Failures exit
 ```bash
 bash tests/smoke/run-smoke.sh                 # L1 only (cheap default)
 bash tests/smoke/run-smoke.sh --skills        # L1 + every skill end to end (full audit)
-bash tests/smoke/run-smoke.sh --skill dev     # one skill end to end
+bash tests/smoke/run-smoke.sh --skill review  # one skill end to end
 bash tests/smoke/run-smoke.sh --with-grok ... # add grok lanes (off by default)
 bash tests/smoke/run-smoke.sh --dry-run --skills   # prep fixtures + print commands, run nothing
 PLX_PACKAGE=codex bash tests/smoke/run-smoke.sh --dry-run --skills
-PLX_PACKAGE=codex bash tests/smoke/run-smoke.sh --skill init # real Codex host
+PLX_PACKAGE=codex bash tests/smoke/run-smoke.sh --skill help # real Codex host
 ```
 
 `--with-grok` adds the L1 Grok probes and the Grok passthrough scenario only. Review
-and Simplify require the opposite engine, and Dev requires both hosts; they skip when
-the required authentication is unavailable. Build requires its same-host worker.
+and Simplify require the opposite engine; they skip when its authentication is
+unavailable.
 
 Engines that aren't installed/authed are **skipped** (via a one-line probe), never failed.
 Even a bare run spends model tokens for L1; use `--dry-run` for a model-free preview.
@@ -67,16 +67,12 @@ engine turns) — run it from a terminal, or via background Bash from an agent s
 
 | Skill | Tiny task | Passes when |
 |---|---|---|
-| `plan` | plan a `median()` addition | exit 0 · **no edits** · the delivered plan mentions `median` |
-| `build` | implement and locally commit an accepted `average([])` spec | exit 0 · calc.py changes · commit contains only calc.py · final functional check passes |
-| `dev` | add `median()` to calc.py + a test | exit 0 · diff has `def median` · functional check green · transcript shows a review round |
 | `review` | review the buggy calc.py | exit 0 · a finding names the empty-list / `ZeroDivisionError` bug · **the fix is applied** (`average([]) == 0.0`) |
 | `codex` | guard `average([])` | exit 0 · calc.py edited · `average([]) == 0.0` |
 | `grok` | same (with `--with-grok`) | same |
 | `gemini` | guard `average([])` using file tools | same functional checks; missing Gemini authentication fails the scenario |
-| `init` | load routing | exit 0 · no tracked or untracked changes · final answer confirms routing |
+| `help` | load the skill map | exit 0 · no tracked or untracked changes · final answer mentions Parallax |
 | `kiss` | load principles | exit 0 · no tracked or untracked changes |
-| `orchestrate` | load planner posture | exit 0 · no tracked or untracked changes |
 | `unknown-unknowns` | chat-only calculator blindspot pass | exit 0 · no changes · final answer identifies empty-input failure |
 | `simplify` | remove redundant collections | exit 0 · code changes · empty, negative, fractional and generator cases retain results |
 | `claude` | guard `average([])` (Codex host only) | same functional checks as `codex` |
@@ -112,7 +108,7 @@ cleans up — the transcript is the durable record.
 
 ## Fixtures
 
-- `tests/fixture/` (shared) — `calc.py` with the seeded empty-list bug; used by plan/build/dev/review/codex/grok and the L1 engine lanes.
+- `tests/fixture/` (shared) — `calc.py` with the seeded empty-list bug; used by review/codex/grok/gemini and the L1 engine lanes.
 - `tests/smoke/fixtures/redundant/` — sums of squares with redundant collections; used by simplify.
 
 Each is copied to a fresh `mktemp` + `git init` per run; the templates are never edited.

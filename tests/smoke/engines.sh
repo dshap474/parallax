@@ -79,10 +79,10 @@ run_engine() {
 
 # Free check first: rubric plumbing answers without a model call.
 _head "plx-engine --print-rubric (no model call)"
-if "$PLUGIN_ROOT/bin/plx-engine" --print-rubric plan-critic | grep -q "Plan review"; then
-  _pass "--print-rubric plan-critic resolves prompts/"
+if "$PLUGIN_ROOT/bin/plx-engine" --print-rubric reviewer-correctness | grep -qi "review"; then
+  _pass "--print-rubric reviewer-correctness resolves prompts/"
 else
-  _fail "--print-rubric plan-critic failed — prompts/ resolution broken"
+  _fail "--print-rubric reviewer-correctness failed — prompts/ resolution broken"
 fi
 
 run_engine codex

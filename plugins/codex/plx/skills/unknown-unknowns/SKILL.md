@@ -1,6 +1,6 @@
 ---
 name: unknown-unknowns
-description: Explore blind spots, alternatives, and understanding of the current work. Implementation planning belongs to Plan.
+description: Explore blind spots, alternatives, and understanding of the current work.
 argument-hint: "<what you're working on, and where you are with it>"
 ---
 
@@ -27,7 +27,6 @@ select. Use the smallest useful response or artifact; honor requested formats.
 | New to the domain or codebase | [Blindspot pass](references/blindspots.md) |
 | Scope or taste needs exploration | [Brainstorm or prototype](references/brainstorm.md) |
 | An existing example gets it right | [Reference extraction](references/reference.md) |
-| A design ready for implementation and critique | Hand off to `$plx:plan` |
 | A settled plan entering implementation | [Implementation notes](references/implementation-notes.md) |
 | Completed work needing stakeholder understanding | [Pitch and explainer](references/explainer.md) |
 | Uncertainty about what changed | [Quiz](references/quiz.md) |

@@ -8,12 +8,10 @@ flowchart TD
     C --> W{Workflow}
     X --> W
 
-    W -->|dev| P[Host plans]
-    P --> CR[One opposite-host plan review]
-    CR --> B[One same-host Build worker]
-    B --> V[Worker implements and verifies]
-    V --> R[Parallel opposite-engine Medium review lanes]
+    W -->|review| R[Correctness on opposite + host engine, Medium; optional security]
     R --> S[Host verifies findings and fixes confirmed issues]
+    W -->|simplify| SM[Four opposite-engine Medium simplify lanes]
+    SM --> S
 
     SB[(shared/bin + shared/lib + shared/prompts)] -. synchronized copies .-> C
     SB -. synchronized copies .-> X
@@ -22,5 +20,5 @@ flowchart TD
     classDef lane fill:#243447,stroke:#9ab6d3,color:#fff
     classDef shared fill:#174c45,stroke:#6de0c9,color:#fff
     class C,X host
-    class P,CR,B,V,R,S lane
+    class R,SM,S lane
     class SB shared

@@ -4,7 +4,7 @@ Both packages expose the same core capabilities with platform-native invocation 
 
 | Capability | Claude Code | Codex | Behavior |
 | --- | --- | --- | --- |
-| Review | `/plx:review` | `$plx:review` | Three opposite-engine Medium review lanes by default, synthesis, and one host-applied fix round |
+| Review | `/plx:review` | `$plx:review` | One correctness rubric on two Medium models (opposite engine and host engine) for corroboration, optional security lane, synthesis, and one host-applied fix round |
 | Simplify | `/plx:simplify` | `$plx:simplify` | Four opposite-engine Medium lanes simplify a plan or code; the host applies safe improvements |
 | KISS | `/plx:kiss` | `$plx:kiss` | Load the user-authored KISS principles into the current context |
 | Other host | `/plx:codex` | `$plx:claude` | Opposite-engine passthrough with full host access; default model/effort can be overridden |
@@ -26,7 +26,8 @@ uses `disable-model-invocation: true` with `user-invocable: true`.
 
 | Skill | Claude Code host | Codex host |
 | --- | --- | --- |
-| Review, Simplify | Codex `gpt-6.1-sol` Medium | Claude `claude-opus-5-5` Medium |
+| Review | Codex `gpt-6.1-sol` and Claude `claude-opus-5-5` Medium | Claude `claude-opus-5-5` and Codex `gpt-6.1-sol` Medium |
+| Simplify | Codex `gpt-6.1-sol` Medium | Claude `claude-opus-5-5` Medium |
 | Opposite-host passthrough | `/plx:codex`: `gpt-6.1-sol` Medium | `$plx:claude`: `claude-opus-5-5` Medium |
 
 Codex, Claude, and Grok passthroughs accept explicit model and effort requests in natural
@@ -35,7 +36,8 @@ their defaults. Grok 4.6 is always normalized to medium. Devin takes an exact mo
 instead (`swe-2-medium`, `swe-2-high`, `swe-2-max`) and rejects a separate effort value;
 an explicitly retryable Devin protocol failure allows up to two fresh retries after
 partial work is reconciled. Review and Simplify accept a current-message instruction
-that replaces the engine for the whole round. The selected CLI must have access to the
+that replaces the engine for the whole round; Review also accepts two named models for its
+pair. The selected CLI must have access to the
 requested model.
 
 Safety, full-access, and Git rules are in [Architecture](ARCHITECTURE.md#runtime-and-safety).

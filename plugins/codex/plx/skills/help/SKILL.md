@@ -11,7 +11,7 @@ changes no files.
 
 | Skill | Purpose |
 | --- | --- |
-| `$plx:review` | Parallel Opus 5.5 Medium lanes review correctness, cleanup, and structure; security when relevant. The host verifies findings and fixes confirmed issues. |
+| `$plx:review` | Opus 5.5 and GPT-6.1 Sol Medium lanes each review correctness; security when relevant. The host verifies findings and fixes confirmed issues. |
 | `$plx:simplify` | Four Opus 5.5 Medium lanes suggest simplifications; the host applies confirmed improvements. |
 | `$plx:kiss` | Loads KISS principles into context. |
 | `$plx:unknown-unknowns` | Explores blind spots with the host. |

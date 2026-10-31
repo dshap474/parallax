@@ -171,17 +171,18 @@ for package_host in "$PLX_CLAUDE:Codex:gpt-6.1-sol:/plx:codex" "$PLX_CODEX:Claud
   model="${settings%%:*}"
   passthrough="${settings#*:}"
   skill="$package/skills/review/SKILL.md"
-  for role in correctness cleanup structural security; do
+  for role in correctness security; do
     grep -Fq "reviewer-$role" "$skill" || review_contract_ok=0
   done
   for token in '--mode ro' '--model <model> --effort <effort>'; do
     grep -Fq -- "$token" "$skill" || review_contract_ok=0
   done
   grep -Fq "\`$model\`" "$skill" || review_contract_ok=0
+  grep -Fq '`gpt-6.1-sol`' "$skill" && grep -Fq '`claude-opus-5-5`' "$skill" || review_contract_ok=0
   grep -Fq "\`$passthrough\`" "$skill" || review_contract_ok=0
 done
 if [ "$review_contract_ok" -eq 1 ]; then
-  _pass "standalone review supplies core and security roles with explicit read-only launch settings"
+  _pass "standalone review runs correctness on both models plus security, with explicit read-only launch settings"
 else
   _fail "standalone review launch contract drift"
 fi
@@ -211,7 +212,8 @@ for name in ("review", "unknown-unknowns"):
         body = body.replace(f"`{opposite}`", "`OPPOSITE`")
         body = body.replace("request_user_input", "AskUserQuestion")
         if name == "review":
-            body = body.replace("Codex `gpt-6.1-sol`", "OPPOSITE `MODEL`") if host == "claude" else body.replace("Claude `claude-opus-5-5`", "OPPOSITE `MODEL`", 1)
+            opposite_model, same_model = ("Codex `gpt-6.1-sol`", "Claude `claude-opus-5-5`")[::1 if host == "claude" else -1]
+            body = body.replace(opposite_model, "OPPOSITE `MODEL`").replace(same_model, "SAME `MODEL`")
             body = body.replace("`/plx:codex`", "`OPPOSITE_PASSTHROUGH`").replace("`/plx:claude`", "`OPPOSITE_PASSTHROUGH`")
         bodies.append(" ".join(body.split()))
     if bodies[0] != bodies[1]:
@@ -285,7 +287,7 @@ for package in "$PLX_CLAUDE" "$PLX_CODEX"; do
   for tool in plx-engine plx-skill; do
     [ -x "$package/bin/$tool" ] && _pass "$label bin/$tool" || _fail "$label bin/$tool"
   done
-  for rubric in reviewer-correctness reviewer-cleanup reviewer-structural reviewer-security simplify-reuse simplify-simplification simplify-efficiency simplify-altitude; do
+  for rubric in reviewer-correctness reviewer-security simplify-reuse simplify-simplification simplify-efficiency simplify-altitude; do
     [ -s "$package/prompts/$rubric.md" ] || _fail "$label missing rubric $rubric"
   done
 done

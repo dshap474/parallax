@@ -29,7 +29,9 @@ platform-specific because invocation syntax, host tools, and review polarity dif
 
 ## Pipeline
 
-Review lanes are read-only. Review verifies lane findings and
+Review lanes are read-only. Review runs one correctness rubric on two models (the
+opposite engine and the host's own engine) so findings can corroborate each other, plus
+an optional security lane. It verifies lane findings and
 the host fixes confirmed ones; behavior-changing or ambiguous findings go back to the
 user. Simplify runs four read-only dimensions (reuse, simplification, efficiency,
 altitude) and the host applies the smallest safe changes; it complements correctness

@@ -116,7 +116,7 @@ pattern when it fits.
 | `generate` | candidates from distinct angles | same Sonnet/sol mix. You filter the results |
 | `judge` | rank finalists pairwise | same mix. A/B position alternates. You break ties |
 | `multi` | the same brief on user-named models | the user's models. Missing effort means medium |
-| `review` | correctness, cleanup, structural, optional security | the `reviewer-*` rubrics on Claude `claude-opus-5-5` medium |
+| `review` | correctness on two models, optional security | `reviewer-correctness` on Claude `claude-opus-5-5` and Codex `gpt-6.1-sol` medium; security on the first |
 | `dry` | loop-until-dry discovery | host default worker. Each issue is verified by a 2-of-3 lens vote |
 
 **Overrides:** change a pattern's `engine`, `model`, `models` or `effort` only for a real

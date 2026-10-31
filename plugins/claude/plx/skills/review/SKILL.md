@@ -19,13 +19,14 @@ Establish the requested files, scope mode (change review or whole-file audit), a
 change range and baseline from the user and Git. Read enough code to make the scope
 accurate, and note existing uncommitted work so fixes preserve it.
 
-Run three core roles: `reviewer-correctness`, `reviewer-cleanup`, and
-`reviewer-structural`. Default all three to Codex `gpt-6.1-sol` at `medium`, matching
-`/plx:codex`. An explicit engine, model, or effort (for example `with all Grok lanes`)
-applies to the whole round; engine-only overrides use `claude-opus-5-5`, `gpt-6.1-sol`,
+Run the core `reviewer-correctness` role on two models so their findings can
+corroborate each other: Codex `gpt-6.1-sol` at `medium`, matching `/plx:codex`, and
+Claude `claude-opus-5-5` at `medium` in its own fresh headless lane. Two named models
+replace the pair. Any other explicit engine, model, or effort (for example
+`with all Grok lanes`) applies to every lane; engine-only overrides use `claude-opus-5-5`, `gpt-6.1-sol`,
 or `grok-4.7` at `medium`.
 
-Add `reviewer-security` when requested or when scope touches auth, permissions,
+Add one `reviewer-security` lane, on the first correctness model, when requested or when scope touches auth, permissions,
 secrets/config, shell/subprocess execution, sandboxing, network clients, dependencies,
 lockfiles, CI, deserialization, or another trust boundary. Otherwise report
 `Security: not run`.
@@ -48,28 +49,29 @@ every lane:
 ```
 
 Keep your suspicions, proposed verdicts, and report-only or fix mode out of the brief.
-Launch all selected lanes in parallel in the background:
+Launch all selected lanes in parallel in the background. `<name>` is the lane's engine
+and role (`codex-correctness`), numbered when repeated (`grok-correctness-2`):
 
 ```
 plx-engine --engine <e> --mode ro --repo <repo> --prompt-file <tmp>/brief.md \
   --rubric reviewer-<dimension> --model <model> --effort <effort> \
-  --out <tmp>/<e>-<dimension>.md --log <tmp>/<e>-<dimension>.log
+  --out <tmp>/<name>.md --log <tmp>/<name>.log
 ```
 
-If a lane fails, proceed with the others and disclose it; a missing core lane makes the
-round partial.
+If a lane fails, proceed with the others and disclose it; a missing correctness lane
+makes the round partial and leaves the remaining lane's findings uncorroborated.
 
 ## Synthesize and fix
 
-Deduplicate by root cause and try to disprove each material finding against the code.
-Correctness determines which objects belong in scope before cleanup or structural
-remedies. Reject false positives with a reason. For change reviews, filter pre-existing
+Deduplicate by root cause and mark findings both correctness lanes raised as
+corroborated. Try to disprove each material finding against the code; a finding only one
+lane raised still counts when the code confirms it. Reject false positives with a reason. For change reviews, filter pre-existing
 issues and untouched code without a causal link to the change. Whole-file audits may
 report existing defects within the named target. In either mode, filter out-of-scope
 issues, linter-only style, generic test/doc wishes, speculative unreachable cases, and
 optimizations without material cost. Read further where the reports reveal a gap.
 
-If a core lane finds a concrete security risk, run the security lane if possible or
+If a correctness lane finds a concrete security risk, run the security lane if possible or
 retain the risk as a named residual. Rank confirmed findings by severity. Ask about
 remedies only when intent, behavior, scope, or an interface needs a user decision;
 batch those questions. For report-only requests, deliver findings and a repair plan.
@@ -83,7 +85,8 @@ sandbox. Follow repository instructions for local commits; never publish.
 
 ## Finish
 
-Report scope and lane coverage, confirmed and rejected findings, security status, fixes,
+Report scope and lane coverage, confirmed and rejected findings (marking corroborated
+ones), security status, fixes,
 open decisions, residuals, and verification commands and results. Omit empty sections.
 Record the run (Trace), then delete `<tmp>` when done.
 

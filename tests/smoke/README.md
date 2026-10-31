@@ -44,6 +44,22 @@ replay an ambiguous remote mutation. They do not execute downstream engines or p
 end-to-end skill behavior. `--dry-run` writes prompts without model calls. Prompts,
 answers, and logs are retained in the printed temporary directory. Failures exit nonzero.
 
+For a cheap live check after any change, ping everything:
+
+```bash
+bash tests/smoke/run-smoke.sh --ping                  # every engine and skill
+python3 tests/smoke/ping.py review simplify           # selected skills
+```
+
+`ping.py` asks each engine for `PONG` through `plx-engine`, then runs each skill on a
+headless Claude Code host against a throwaway calc fixture. Lane-launching skills are
+stopped as soon as they launch the expected work (Review's two correctness lanes,
+Simplify's four lanes, subagents, or `plx-ultracode run`). Context-only skills and
+passthroughs run to their short answer. Any fixture edit fails the ping. Engines that
+are not signed in are skipped along with their passthrough. A full ping takes about a
+minute and a few cents. It covers the Claude Code host only and does not prove a
+pipeline completes; use `--skill` for that.
+
 ```bash
 bash tests/smoke/run-smoke.sh                 # L1 only (cheap default)
 bash tests/smoke/run-smoke.sh --skills        # L1 + every skill end to end (full audit)

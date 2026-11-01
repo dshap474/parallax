@@ -39,6 +39,11 @@ If the host sandbox blocks Claude network or keychain access, request narrowly s
   --out <tmp>/<rubric>.md --log <tmp>/<rubric>.log
 ```
 
+Launch each lane as its own background shell call running exactly one `plx-engine`
+command: no `&`, `nohup`, loops, or output redirection, so a lane that cannot start fails
+visibly. Wait on the calls themselves, not on their files. Read a lane's `--out` file only
+after its call exits; if it exits non-zero, read the call's output and its `--log`.
+
 Each lane returns findings with `file`, `line`, a one-line `summary`, and the
 concrete cost.
 

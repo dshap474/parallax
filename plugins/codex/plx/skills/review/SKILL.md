@@ -57,6 +57,11 @@ and role (`codex-correctness`), numbered when repeated (`grok-correctness-2`):
   --out <tmp>/<name>.md --log <tmp>/<name>.log
 ```
 
+Launch each lane as its own background shell call running exactly one `plx-engine`
+command: no `&`, `nohup`, loops, or output redirection, so a lane that cannot start fails
+visibly. Wait on the calls themselves, not on their files. Read a lane's `--out` file only
+after its call exits; if it exits non-zero, read the call's output and its `--log`.
+
 If a lane fails, proceed with the others and disclose it; a missing correctness lane
 makes the round partial and leaves the remaining lane's findings uncorroborated.
 

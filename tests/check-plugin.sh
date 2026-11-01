@@ -206,6 +206,7 @@ for name in ("review", "unknown-unknowns"):
         body = re.sub(r"Resolve `<plugin-root>` from this loaded `SKILL.md` path.*?Use (?:the packaged helpers in|its packaged helpers in) `<plugin-root>/bin/`\.", "Use the packaged helpers on PATH.", body, flags=re.S)
         body = re.sub(r"If the host sandbox blocks Claude or Grok network/keychain access,.*?(?:active|transport)\.", "HOST_BOUNDARY", body, flags=re.S)
         body = re.sub(r"For Grok calls,.*?active\.", "HOST_BOUNDARY", body, flags=re.S)
+        body = re.sub(r"Launch each lane as its own background (?:Bash|shell) call.*?its `--log`\.", "LAUNCH_RULE", body, flags=re.S)
         body = body.replace("<plugin-root>/bin/", "").replace("$plx:", "/plx:")
         body = body.replace(f"--host {host}", "--host HOST")
         opposite = "claude" if host == "codex" else "codex"

@@ -33,6 +33,11 @@ its brief in a fresh temp directory `<tmp>`:
   --out <tmp>/<lane>.md --log <tmp>/<lane>.log
 ```
 
+Launch each lane as its own background shell call running exactly one `plx-engine`
+command: no `&`, `nohup`, loops, or output redirection, so a lane that cannot start fails
+visibly. Wait on the calls themselves, not on their files. Read a lane's `--out` file only
+after its call exits; if it exits non-zero, read the call's output and its `--log`.
+
 If the host sandbox blocks the engine's network or keychain access, request narrowly
 scoped host approval for the wrapper call; keep its sandbox active. Record the run (Trace), then delete `<tmp>` when
 done.

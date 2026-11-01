@@ -32,6 +32,12 @@ plx-engine --engine codex --mode ro --repo <repo> \
   --out <tmp>/<lane>.md --log <tmp>/<lane>.log
 ```
 
+Launch each lane as its own background Bash call (`run_in_background: true`) running
+exactly one `plx-engine` command: no `&`, `nohup`, loops, or output redirection, so a lane
+that cannot start fails visibly. Each call's exit notifies you; never poll or sleep. Read a
+lane's `--out` file only after its call exits; if it exits non-zero, read the call's
+output and its `--log`.
+
 If the host sandbox blocks the engine's network or keychain access, request narrowly
 scoped host approval for the wrapper call; keep its sandbox active. Record the run (Trace), then delete `<tmp>` when
 done.

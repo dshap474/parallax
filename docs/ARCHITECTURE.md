@@ -57,7 +57,8 @@ sandbox still allows shell network, so a Grok lane without `--web` can reach the
   so parallel lanes share one cached prefix; the stream-json result must not report
   `is_error`. Safe mode disables guidance discovery, so the
   wrapper lists physical `AGENTS.md`, `CLAUDE.md`, `CLAUDE.local.md`, and
-  `.claude/rules/*.md` files in the prompt, including ignored and untracked ones.
+  `.claude/rules/*.md` files in the prompt, including ignored and untracked ones but
+  skipping dependency, cache, and worktree folders.
 - Grok: `grok-4.7` at medium by default (`grok-4.6` always at medium), unattended tool
   approval, no planning, subagent, or memory features, Claude/Cursor/Codex
   customization imports disabled (repository guidance is listed in the prompt

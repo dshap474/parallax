@@ -150,8 +150,7 @@ class Lane:
     tmp_dir: str = ""
     usage_src: str = ""
     sent_prompt: str = ""
-    start_ts: Optional[int] = None
-    start_time: float = 0.0
+    start_time: Optional[float] = None
 
     @property
     def prompts_dir(self) -> str:
@@ -164,7 +163,6 @@ class Lane:
         """Mark the launch: from here on the exit path records usage."""
         self.usage_src = usage_src
         self.start_time = time.time()
-        self.start_ts = int(self.start_time)
 
 
 # --------------------------------------------------------------------------- #
@@ -252,7 +250,7 @@ def clean_temp(lane: Lane) -> None:
 # --------------------------------------------------------------------------- #
 
 GUIDANCE_PRUNE = ("*/node_modules", "*/.venv", "*/venv", "*/.cache", "*/__pycache__",
-                  "*/.tox", "*/.nox")
+                  "*/.tox", "*/.nox", "*/.claude/worktrees", "*/.worktrees")
 GUIDANCE_NAMES = ("AGENTS.md", "CLAUDE.md", "CLAUDE.local.md")
 GUIDANCE_PATHS = ("*/.claude/rules/*.md",)
 
@@ -515,10 +513,10 @@ def warn_served(lane: Lane, parse: Parser) -> None:
 
 def usage_record(lane: Lane, parse: Parser, rc: int) -> Optional[dict]:
     """Usage of a launched lane, including failures and interrupts; None if never launched."""
-    if lane.start_ts is None:
+    if lane.start_time is None:
         return None
     try:
-        seconds = int(time.time()) - lane.start_ts
+        seconds = int(time.time()) - int(lane.start_time)
         data = parse(lane.usage_src) if lane.usage_src else dict(served=[], source="none")
         names = sorted(set(data.get("served") or []))
         cost = data.get("cost")

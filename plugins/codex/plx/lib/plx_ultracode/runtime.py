@@ -29,6 +29,8 @@ import threading
 import types
 
 from plx_engine.cli import DEFAULTS
+from plx_engine.lane import document
+from plx_engine.trace import failure_class, read_text
 
 from .check import SAFE_NAMES, CheckError, check_schema, extract, load
 
@@ -130,7 +132,7 @@ class Run:
         self.cancel = threading.Event()
         self.live, self.unavailable = set(), set()
         self.seen = collections.Counter()
-        self.count = self.cached = self.nulls = 0
+        self.count = self.cached = 0
         self.failures, self.overrides, self.logs, self.web_lanes = [], [], [], 0
         self.phase_title = None
         os.makedirs(os.path.join(run_dir, "lanes"), exist_ok=True)
@@ -245,7 +247,6 @@ class Run:
 
     def fail(self, key, aid, label, reason, detail):
         with self.lock:
-            self.nulls += 1
             self.failures.append(dict(agentId=aid, label=label, reason=reason, detail=detail))
         self.event("failed", key=key, agentId=aid, label=label, reason=reason, detail=detail)
         self.say(f"  ✗ {aid} {label} → null ({detail})")
@@ -280,7 +281,7 @@ class Run:
         argv += ["--rubric", spec.rubric] if spec.rubric else []
         argv += ["--web"] if spec.web else []
         writer = self.rw_lock if spec.mode == "rw" else contextlib.nullcontext()
-        with self.sem, writer:
+        with writer, self.sem:  # a queued writer must not hold a concurrency slot
             if self.cancel.is_set():
                 raise Cancelled()
             # Opt-in trace capture files this lane under the run, by label and attempt.
@@ -296,7 +297,7 @@ class Run:
             rc = proc.wait()
             with self.lock:
                 self.live.discard(proc)
-        usage = read_json(path + ".usage.json")
+        usage = document(path + ".usage.json")
         with self.lock:
             self.budget.charge(spec.engine, usage)
         if rc == 0:
@@ -305,6 +306,10 @@ class Run:
         if rc in (130, 143) or self.cancel.is_set():
             raise Cancelled()
         if rc == 1 and retry:
+            # A bad model ID or exhausted credit fails the same way twice: don't respawn.
+            cause = failure_class(rc, (read_text(path + ".log") or "") + (read_text(path + ".err") or ""))
+            if cause in ("model", "quota"):
+                raise LaneFailed(cause, f"{spec.engine} {cause} failure, not retried: {tail(path + '.err')}")
             self.say(f"  ↻ {aid} exit 1, respawning once")
             return self.lane(aid + "r", brief, spec, retry=False, label=label)
         if rc == 2:
@@ -456,14 +461,6 @@ def load_ref(ref):
         raise ValueError(f"no such workflow: {ref!r} (looked at {path})")
     with open(path, encoding="utf-8") as handle:
         return os.path.basename(path)[:-3], path, handle.read()
-
-
-def read_json(path):
-    try:
-        with open(path, encoding="utf-8") as handle:
-            return json.load(handle)
-    except (OSError, ValueError):
-        return {}
 
 
 def tail(path, lines=5):

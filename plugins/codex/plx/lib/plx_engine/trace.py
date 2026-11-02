@@ -204,15 +204,12 @@ def read_text(path: str) -> Optional[str]:
         return None
 
 
-def digest(path: str) -> Optional[str]:
-    hasher = hashlib.sha256()
+def read_bytes(path: str) -> Optional[bytes]:
     try:
         with open(path, "rb") as handle:
-            for chunk in iter(lambda: handle.read(1 << 20), b""):
-                hasher.update(chunk)
+            return handle.read()
     except OSError:
         return None
-    return hasher.hexdigest()
 
 
 def temp_roots() -> set:
@@ -298,7 +295,10 @@ def _record_lane(path: str, lane, rc: int, usage: dict) -> None:
         # Claude takes the rubric as a system-prompt append; store both halves.
         prompt = (f"## Parallax system rubric\n{read_text(lane.rubric_file) or ''}\n\n"
                   f"## Parallax user prompt\n{prompt or ''}")
-    trace = read_text(lane.log)
+    raw = read_bytes(lane.log)
+    trace = raw.decode("utf-8", "replace") if raw is not None else None
+    trace_sha = hashlib.sha256(raw).hexdigest() if raw is not None else None
+    output = read_text(lane.out)
     label = os.environ.get("PLX_TRACE_LABEL")
     if not label and not lane.stdout and lane.out:
         label = re.sub(r"(\.out)?\.md$", "", os.path.basename(lane.out))
@@ -320,7 +320,7 @@ def _record_lane(path: str, lane, rc: int, usage: dict) -> None:
              lane.engine, lane.model, lane.effort or "", lane.mode,
              f"rubric:{lane.rubric}" if lane.rubric else f"role:{role}", started_at, ended_at,
              max(0, int((time.time() - lane.start_time) * 1000)), rc, prompt, trace,
-             read_text(lane.out), digest(lane.log), label,
+             output, trace_sha, label,
              int(os.environ.get("PLX_TRACE_ATTEMPT") or 1), int(lane.web),
              failure_class(rc, trace), json.dumps(served) if served else None,
              usage.get("prompt_tokens"), usage.get("cached_tokens"),

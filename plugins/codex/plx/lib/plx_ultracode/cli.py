@@ -22,10 +22,11 @@ import time
 import traceback
 
 from plx_engine import trace
+from plx_engine.lane import document
 
 from .check import CheckError, load
 from .runtime import (CAP, PATTERNS, ROOT, Cancelled, Run, ScriptError, WorkflowError, override,
-                      read_json)
+                      load_ref)
 
 # --------------------------------------------------------------------------- #
 # Paths
@@ -83,23 +84,20 @@ def parse_budget(raw):
 
 
 def read_source(opts):
-    if opts.script_path:
-        path = os.path.abspath(opts.script_path)
-        with open(path, encoding="utf-8") as handle:
-            return path, handle.read(), True
-    if opts.name:
-        path = os.path.join(PATTERNS, opts.name + ".py")
-        if not os.path.isfile(path):
-            raise SystemExit(fail(f"no such pattern: {opts.name} (see plx-ultracode list)"))
-        with open(path, encoding="utf-8") as handle:
-            return path, handle.read(), False
+    if opts.script_path or opts.name:
+        try:
+            _, path, source = load_ref({"script_path": opts.script_path} if opts.script_path
+                                       else opts.name)
+        except (OSError, ValueError) as exc:
+            raise SystemExit(fail(f"{exc} (see plx-ultracode list)"))
+        return path, source, bool(opts.script_path)
     return "<stdin>", sys.stdin.read(), False
 
 
 def resume_cache(home, run_id, rerun_rw):
     """Merge results along the resumedFrom chain (oldest first), so a resume of a resume
     that failed early still replays every lane any earlier run finished."""
-    state = read_json(os.path.join(home, run_id, "run.json"))
+    state = document(os.path.join(home, run_id, "run.json"))
     if not state:
         raise SystemExit(fail(f"no run {run_id} for this repo under {home}"))
     if state.get("status") == "running" and alive(state.get("pid")):
@@ -107,7 +105,7 @@ def resume_cache(home, run_id, rerun_rw):
     chain, link = [], run_id
     while link and link not in chain:
         chain.append(link)
-        link = read_json(os.path.join(home, link, "run.json")).get("resumedFrom")
+        link = document(os.path.join(home, link, "run.json")).get("resumedFrom")
     cache, started, done = {}, {}, set()
     for link in reversed(chain):
         for entry in journal(os.path.join(home, link)):
@@ -215,7 +213,7 @@ def cmd_run(opts):
         state["error"] = trace
         print(trace, file=sys.stderr)
     state.update(result=result, agentCount=run.count, cachedCount=run.cached,
-                 nullCount=run.nulls, failures=run.failures,
+                 nullCount=len(run.failures), failures=run.failures,
                  unavailableEngines=sorted(run.unavailable), overrides=run.overrides,
                  logs=run.logs, webLanes=run.web_lanes, durationMs=int((time.time() - start) * 1000),
                  outputTokens=run.budget.tokens, tokensUnknownLanes=run.budget.unknown_tokens,
@@ -225,7 +223,7 @@ def cmd_run(opts):
     record_trace(state, source)
     run.journal.close()
     print(f"{'✓' if rc == 0 else '✗'} {state['status']} {state['durationMs'] // 1000}s · "
-          f"{run.count} agents ({run.cached} cached, {run.nulls} null) · out "
+          f"{run.count} agents ({run.cached} cached, {len(run.failures)} null) · out "
           f"{run.budget.tokens} tok (+{run.budget.unknown_tokens} unknown) · "
           f"${run.budget.cost:.2f} known (+{run.budget.unknown_cost} lanes cost unknown)")
     print(f"result: {run_dir}/result.json")
@@ -234,7 +232,7 @@ def cmd_run(opts):
     if rc == 0:
         text = json.dumps(result, indent=2, ensure_ascii=False, default=str)
         print("--- result ---\n" + (text if len(text) <= 20000 else
-                                     text[:20000] + f"\n… truncated; full result in result.json"))
+                                     text[:20000] + "\n… truncated; full result in result.json"))
     return rc
 
 
@@ -282,7 +280,7 @@ def cmd_check(opts):
 
 def cmd_show(opts):
     run_dir = os.path.join(home_for(os.path.realpath(opts.repo or git_root())), opts.run_id)
-    state = read_json(os.path.join(run_dir, "run.json"))
+    state = document(os.path.join(run_dir, "run.json"))
     if not state:
         return fail(f"no run {opts.run_id} for this repo")
     counts, entries = {}, journal(run_dir)
@@ -298,7 +296,7 @@ def cmd_show(opts):
 
 
 def cmd_stop(opts):
-    state = read_json(os.path.join(home_for(os.path.realpath(opts.repo or git_root())),
+    state = document(os.path.join(home_for(os.path.realpath(opts.repo or git_root())),
                                    opts.run_id, "run.json"))
     if state.get("status") != "running" or not alive(state.get("pid")):
         return fail(f"{opts.run_id} is not running")
@@ -328,7 +326,7 @@ def cmd_list(opts):
     if runs:
         print("\nrecent runs:")
     for run_id in runs:
-        state = read_json(os.path.join(home, run_id, "run.json"))
+        state = document(os.path.join(home, run_id, "run.json"))
         print(f"  {run_id} {state.get('workflowName')} {state.get('status')}")
     return 0
 

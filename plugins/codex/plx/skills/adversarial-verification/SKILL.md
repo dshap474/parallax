@@ -15,7 +15,7 @@ conclusions, a factual draft, or your own earlier answer.
 A verdict per item: survived, refuted, or uncertain, with the deciding evidence.
 
 ## Workers
-Mix two models for coverage: split verifiers roughly evenly between `gpt-6.1-sol`
+Mix two models for coverage: split verifiers roughly evenly between `gpt-6.2-sol`
 subagents at low reasoning and `claude-sonnet-5-5` engine lanes at high effort. Put each
 item's verifiers on different models. Engine lanes are read-only; keep work that writes
 files or needs web research on subagents. An explicit user model or effort replaces this

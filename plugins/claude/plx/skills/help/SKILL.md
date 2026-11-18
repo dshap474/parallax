@@ -13,16 +13,16 @@ changes no files.
 
 | Skill | Purpose |
 | --- | --- |
-| `/plx:review` | GPT-6.1 Sol and Opus 5.5 Medium lanes each review correctness; security when relevant. The host verifies findings and fixes confirmed issues. |
-| `/plx:simplify` | Four GPT-6.1 Sol Medium lanes suggest simplifications; the host applies confirmed improvements. |
+| `/plx:review` | GPT-6.2 Sol and Opus 5.5 Medium lanes each review correctness; security when relevant. The host verifies findings and fixes confirmed issues. |
+| `/plx:simplify` | Four GPT-6.2 Sol Medium lanes suggest simplifications; the host applies confirmed improvements. |
 | `/plx:kiss` | Loads KISS principles into context. |
 | `/plx:unknown-unknowns` | Explores blind spots with the host. |
-| `/plx:fanout-and-synthesize` | Host-led Haiku 5.5 xhigh subagent lanes by lens or shard, then one synthesis. |
-| `/plx:adversarial-verification` | Mixed Sonnet 5.5 High and GPT-6.1 Sol Low verifiers try to refute claims; the host keeps survivors. |
-| `/plx:generate-and-filter` | Mixed Sonnet 5.5 High and GPT-6.1 Sol Low lanes generate ideas and judge finalists pairwise; the host recommends one. |
+| `/plx:fanout-and-synthesize` | Host-led Haiku 5.5 medium subagent lanes by lens or shard, then one synthesis. |
+| `/plx:adversarial-verification` | Mixed Sonnet 5.5 High and GPT-6.2 Sol Low verifiers try to refute claims; the host keeps survivors. |
+| `/plx:generate-and-filter` | Mixed Sonnet 5.5 High and GPT-6.2 Sol Low lanes generate ideas and judge finalists pairwise; the host recommends one. |
 | `/plx:ultracode` | Auto mode: the host picks or writes a deterministic multi-engine workflow, runs it with `plx-ultracode`, then synthesizes. |
 | `/plx:codex`, `/plx:grok`, `/plx:gemini`, `/plx:devin` | Direct requests to another engine. |
 
-For web research and documentation lookup, use Haiku 5.5 at xhigh reasoning (`claude-haiku-5-5`, `xhigh`) in a read-only lane.
+For web research and documentation lookup, use Haiku 5.5 at medium reasoning (`claude-haiku-5-5`, `medium`) in a read-only lane.
 Follow explicit user model choices. Recommend relevant skills; invoke them only when the
 user asks. Briefly acknowledge that Parallax context is loaded.

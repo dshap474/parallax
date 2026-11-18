@@ -21,7 +21,7 @@ lanes.
 - **Default:** `gpt-6-luna` at max effort.
 - **First argument:** if the first word names a model, every lane uses it instead and
   the rest is the task (`$plx:fanout-and-synthesize terra <task>`). Short names: `luna`
-  → `gpt-6-luna`, `terra` → `gpt-6.1-terra`, `sol` → `gpt-6.1-sol`, `astra` →
+  → `gpt-6-luna`, `terra` → `gpt-6.1-terra`, `sol` → `gpt-6.2-sol`, `astra` →
   `gpt-6-astra`. A full model ID passes through unchanged.
 - Effort stays max unless the user names one. If the model is unavailable, say so and
   stop; do not substitute.

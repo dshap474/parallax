@@ -21,7 +21,8 @@ import shutil
 import traceback
 from pathlib import Path
 
-from .lane import Lane, append, emit_stderr, encode, events, grep, run_owned, say, show_tail, truncate
+from .lane import (Lane, append, emit_stderr, encode, events, grep, read_bytes, run_owned, say,
+                   show_tail, truncate)
 
 # --------------------------------------------------------------------------- #
 # Settings and patterns
@@ -80,7 +81,7 @@ def run(lane: Lane) -> None:
     with open(message, "rb") as stdin, open(raw, "wb") as out, open(lane.log, "wb") as log:
         rc = run_owned(lane.engine, argv, stdin=stdin, stdout=out, stderr=log, cwd=lane.repo,
                        stop_when=lambda: grep(AUTH_PATTERN, lane.log))
-    append(lane.log, Path(raw).read_bytes() if os.path.exists(raw) else b"")
+    append(lane.log, read_bytes(raw))
     if grep(AUTH_PATTERN, lane.log):
         say("plx-engine: Antigravity authentication unavailable; run agy to sign in")
         raise SystemExit(3)
@@ -130,8 +131,10 @@ def write_response(raw: str, out: str) -> bool:
 def usage(src: str) -> dict:
     served = [e["init"]["model"] for e in events(src)
               if e.get("event") == "init" and isinstance(e.get("init"), dict) and e["init"].get("model")]
-    tokens = result(src).get("usage") or {}
+    final = result(src)
+    tokens = final.get("usage") or {}
+    # output_tokens already includes thinking_tokens.
     return dict(served=served, prompt=tokens.get("input_tokens"),
                 cached=tokens.get("cache_read_tokens"), cache_write=None,
                 completion=tokens.get("output_tokens"), reasoning=tokens.get("thinking_tokens"),
-                cost=None, turns=result(src).get("num_turns"), source="agy stream-json")
+                cost=None, turns=final.get("num_turns"), source="agy stream-json")

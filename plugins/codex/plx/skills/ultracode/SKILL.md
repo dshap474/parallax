@@ -72,7 +72,7 @@ Map "+500k" in the request to `--budget 500k`.
 
 **Lane options:**
 - **`engine`** is inferred from the model prefix (`claude-*`, `gpt-*`, `grok-*`,
-  `gemini-*`). With no model, the host default is used: `gpt-6.1-sol` at medium.
+  `gemini-*`). With no model, the host default is used: `gpt-6.2-sol` at medium.
 - **`effort`** defaults per engine (Gemini: `high`).
 - **`mode`** is `ro` or `rw`. rw lanes run one at a time. Keep `ro` unless the lane owns
   the files it writes.
@@ -112,11 +112,11 @@ pattern when it fits.
 | Pattern | Use | Default lanes |
 | --- | --- | --- |
 | `fanout` | 2–8 independent lenses or shards | one model for every lane: `gpt-6-luna` max. Pass `web: true` for research |
-| `verify` | refute claims or findings before acting | alternates `gpt-6.1-sol` low and `claude-sonnet-5-5` high, so each item's verifiers are on different models. Undecided counts as refuted |
+| `verify` | refute claims or findings before acting | alternates `gpt-6.2-sol` low and `claude-sonnet-5-5` high, so each item's verifiers are on different models. Undecided counts as refuted |
 | `generate` | candidates from distinct angles | same Sonnet/sol mix. You filter the results |
 | `judge` | rank finalists pairwise | same mix. A/B position alternates. You break ties |
 | `multi` | the same brief on user-named models | the user's models. Missing effort means medium |
-| `review` | correctness on two models, optional security | `reviewer-correctness` on Claude `claude-opus-5-5` and Codex `gpt-6.1-sol` medium; security on the first |
+| `review` | correctness on two models, optional security | `reviewer-correctness` on Claude `claude-opus-5-5` and Codex `gpt-6.2-sol` medium; security on the first |
 | `dry` | loop-until-dry discovery | host default worker. Each issue is verified by a 2-of-3 lens vote |
 
 **Overrides:** change a pattern's `engine`, `model`, `models` or `effort` only for a real

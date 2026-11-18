@@ -2,7 +2,7 @@ meta = {"name": "verify", "description": "Independent refuters per item on alter
         "whenToUse": "claims or findings that must be right before you act on them",
         "phases": [{"title": "Verify"}]}
 # adversarial-verification: split verifiers between Sonnet high and sol low, each item's on different models.
-MIX = [{"model": "claude-sonnet-5-5", "effort": "high"}, {"model": "gpt-6.1-sol", "effort": "low"}]
+MIX = [{"model": "claude-sonnet-5-5", "effort": "high"}, {"model": "gpt-6.2-sol", "effort": "low"}]
 if host == "codex":
     MIX = MIX[::-1]
 VERDICT = {"type": "object", "required": ["refuted", "evidence"], "properties": {

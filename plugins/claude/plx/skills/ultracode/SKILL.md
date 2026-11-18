@@ -111,12 +111,12 @@ pattern when it fits.
 
 | Pattern | Use | Default lanes |
 | --- | --- | --- |
-| `fanout` | 2–8 independent lenses or shards | one model for every lane: `claude-haiku-5-5` xhigh. Pass `web: true` for research |
-| `verify` | refute claims or findings before acting | alternates `claude-sonnet-5-5` high and `gpt-6.1-sol` low, so each item's verifiers are on different models. Undecided counts as refuted |
+| `fanout` | 2–8 independent lenses or shards | one model for every lane: `claude-haiku-5-5` medium. Pass `web: true` for research |
+| `verify` | refute claims or findings before acting | alternates `claude-sonnet-5-5` high and `gpt-6.2-sol` low, so each item's verifiers are on different models. Undecided counts as refuted |
 | `generate` | candidates from distinct angles | same Sonnet/sol mix. You filter the results |
 | `judge` | rank finalists pairwise | same mix. A/B position alternates. You break ties |
 | `multi` | the same brief on user-named models | the user's models. Missing effort means medium |
-| `review` | correctness on two models, optional security | `reviewer-correctness` on Codex `gpt-6.1-sol` and Claude `claude-opus-5-5` medium; security on the first |
+| `review` | correctness on two models, optional security | `reviewer-correctness` on Codex `gpt-6.2-sol` and Claude `claude-opus-5-5` medium; security on the first |
 | `dry` | loop-until-dry discovery | host default worker. Each issue is verified by a 2-of-3 lens vote |
 
 **Overrides:** change a pattern's `engine`, `model`, `models` or `effort` only for a real

@@ -17,7 +17,7 @@ case and risks, plus one recommendation and why it beat the others.
 
 ## Workers
 Mix two models for coverage: split generators and judges roughly evenly between
-`gpt-6.1-sol` subagents at low reasoning and `claude-sonnet-5-5` engine lanes at high
+`gpt-6.2-sol` subagents at low reasoning and `claude-sonnet-5-5` engine lanes at high
 effort. Put generators with similar angles on different models, and alternate judges
 between models. Engine lanes are read-only; keep work that writes files or needs web
 research on subagents. An explicit user model or effort replaces this mix. If one worker

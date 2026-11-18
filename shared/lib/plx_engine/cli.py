@@ -54,7 +54,7 @@ Flags:
                         give one rubric-free rw Codex passthrough full host access
   --web                 give the lane the engine's native web search/fetch tools
                         (codex/grok/claude/gemini; off by default; shell network stays off)
-  --model <m>           codex: default gpt-6.1-sol · claude: default claude-opus-5-5 ·
+  --model <m>           codex: default gpt-6.2-sol · claude: default claude-opus-5-5 ·
                         grok: default grok-4.7 · devin: default swe-2-high ·
                         gemini (via agy): default gemini-4-neon
   --effort <e>          codex: default medium · claude: default medium ·
@@ -98,7 +98,7 @@ ADAPTERS = {"codex": codex, "grok": grok, "claude": claude, "devin": devin, "gem
 # engine -> (default model, default effort); "" means the engine takes no effort.
 DEFAULTS = {
     "grok": ("grok-4.7", "medium"),
-    "codex": ("gpt-6.1-sol", "medium"),
+    "codex": ("gpt-6.2-sol", "medium"),
     "claude": ("claude-opus-5-5", "medium"),
     "gemini": ("gemini-4-neon", "high"),
     "devin": ("swe-2-high", ""),

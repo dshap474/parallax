@@ -13,7 +13,7 @@ Both packages expose the same core capabilities with platform-native invocation 
 | Devin | `/plx:devin` | `$plx:devin` | One full-access Devin passthrough; SWE-2 High by default; no generic effort flag |
 | Help | `/plx:help` | `$plx:help` | Load the Parallax skill map and research defaults into context |
 | Unknowns | `/plx:unknown-unknowns` | `$plx:unknown-unknowns` | Host-only blindspot and comprehension work |
-| Fanout | `/plx:fanout-and-synthesize` | `$plx:fanout-and-synthesize` | Host-led single-model subagent lanes (Haiku 5.5 xhigh in Claude Code, GPT-6 Luna max in Codex; an optional first-argument model replaces it) by lens or shard, then one evidence-weighted synthesis |
+| Fanout | `/plx:fanout-and-synthesize` | `$plx:fanout-and-synthesize` | Host-led single-model subagent lanes (Haiku 5.5 medium in Claude Code, GPT-6 Luna max in Codex; an optional first-argument model replaces it) by lens or shard, then one evidence-weighted synthesis |
 | Verify | `/plx:adversarial-verification` | `$plx:adversarial-verification` | Host-led verifier lanes try to refute claims; only survivors are kept |
 | Generate | `/plx:generate-and-filter` | `$plx:generate-and-filter` | Host-led idea generation, rubric filter, pairwise finalist judging, one recommendation |
 | Ultracode | `/plx:ultracode` | `$plx:ultracode` | The host picks a pattern (fanout, verify, generate/judge, multi, review, loop-until-dry) or writes a script; `plx-ultracode` runs it deterministically as multi-engine lanes with per-lane web, journaled and resumable |
@@ -26,9 +26,9 @@ uses `disable-model-invocation: true` with `user-invocable: true`.
 
 | Skill | Claude Code host | Codex host |
 | --- | --- | --- |
-| Review | Codex `gpt-6.1-sol` and Claude `claude-opus-5-5` Medium | Claude `claude-opus-5-5` and Codex `gpt-6.1-sol` Medium |
-| Simplify | Codex `gpt-6.1-sol` Medium | Claude `claude-opus-5-5` Medium |
-| Opposite-host passthrough | `/plx:codex`: `gpt-6.1-sol` Medium | `$plx:claude`: `claude-opus-5-5` Medium |
+| Review | Codex `gpt-6.2-sol` and Claude `claude-opus-5-5` Medium | Claude `claude-opus-5-5` and Codex `gpt-6.2-sol` Medium |
+| Simplify | Codex `gpt-6.2-sol` Medium | Claude `claude-opus-5-5` Medium |
+| Opposite-host passthrough | `/plx:codex`: `gpt-6.2-sol` Medium | `$plx:claude`: `claude-opus-5-5` Medium |
 
 Codex, Claude, and Grok passthroughs accept explicit model and effort requests in natural
 language (for example, `$plx:claude ask fable medium for <task>`); omitted settings keep

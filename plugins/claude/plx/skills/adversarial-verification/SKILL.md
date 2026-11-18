@@ -18,7 +18,7 @@ A verdict per item: survived, refuted, or uncertain, with the deciding evidence.
 
 ## Workers
 Mix two models for coverage: split verifiers roughly evenly between `claude-sonnet-5-5`
-subagents at high effort and `gpt-6.1-sol` engine lanes at low effort. Put each item's
+subagents at high effort and `gpt-6.2-sol` engine lanes at low effort. Put each item's
 verifiers on different models. Engine lanes are read-only; keep work that writes files
 or needs web research on subagents. An explicit user model or effort replaces this mix.
 If one worker is unavailable, say so and use the other for every lane.
@@ -28,7 +28,7 @@ brief in a fresh temp directory `<tmp>`:
 
 ```
 plx-engine --engine codex --mode ro --repo <repo> \
-  --prompt-file <tmp>/<lane>-brief.md --model gpt-6.1-sol --effort low \
+  --prompt-file <tmp>/<lane>-brief.md --model gpt-6.2-sol --effort low \
   --out <tmp>/<lane>.md --log <tmp>/<lane>.log
 ```
 

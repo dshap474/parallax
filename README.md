@@ -48,7 +48,7 @@ Start a new Codex session, then use `$plx:help`.
 
 Model defaults, override syntax, and per-skill behavior are in
 [Commands](docs/COMMANDS.md). For example, use `$plx:claude use claude-opus-5-5 at
-medium for <task>` in Codex or `/plx:codex use gpt-6.1-sol at high for <task>` in
+medium for <task>` in Codex or `/plx:codex use gpt-6.2-sol at high for <task>` in
 Claude Code. See the [Claude model list](https://platform.claude.com/docs/en/models/overview),
 [Codex model list](https://learn.chatgpt.com/docs/models), and
 the model list from `agy models` for Gemini.

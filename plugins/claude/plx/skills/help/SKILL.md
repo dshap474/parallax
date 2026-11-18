@@ -26,3 +26,21 @@ changes no files.
 For web research and documentation lookup, use Haiku 5.5 at medium reasoning (`claude-haiku-5-5`, `medium`) in a read-only lane.
 Follow explicit user model choices. Recommend relevant skills; invoke them only when the
 user asks. Briefly acknowledge that Parallax context is loaded.
+
+## Keeping engines current
+
+Parallax pins exact model IDs; newer models reach its defaults through Parallax
+releases. When the user asks to update or check what is available, run these
+(help itself runs none of them):
+
+| Engine | Update | List models |
+| --- | --- | --- |
+| Claude Code | `claude update` | aliases `opus`, `sonnet`, `haiku`, `fable` track the latest |
+| Codex | `codex update` | `codex debug models` |
+| Gemini (Antigravity) | `agy update` | `agy models` |
+| Grok | `grok update` | `grok models` |
+| Devin | `devin update` | `devin models` |
+| Parallax | `claude plugin marketplace update parallax-marketplace && claude plugin update plx@parallax-marketplace` | — |
+
+Missing optional engines (Grok, Gemini, Devin) are fine; skip them. Any listed model ID
+can be passed explicitly to a passthrough or override without waiting for a release.

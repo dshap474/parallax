@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Exercise Gemini transport flags, settings, output validation, and failures with a fake CLI.
+# Exercise the Gemini (Antigravity `agy`) transport flags, permissions, output validation,
+# and failures with a fake CLI.
 # Usage: bash tests/gemini.sh
 set -euo pipefail
 
@@ -10,52 +11,53 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/plx-gemini-test.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
-mkdir -p "$WORK/bin" "$WORK/repo" "$WORK/config"
-export XDG_CONFIG_HOME="$WORK/config"
+mkdir -p "$WORK/bin" "$WORK/repo"
 printf 'test brief\n' > "$WORK/prompt.md"
-cat > "$WORK/bin/uname" <<'FAKE_OS'
-#!/bin/sh
-echo Darwin
-FAKE_OS
-cat > "$WORK/bin/gemini" <<'FAKE'
+cat > "$WORK/bin/agy" <<'FAKE'
 #!/usr/bin/env python3
-import json, os, pathlib, sys
+import json, os, pathlib, sys, time
 args = sys.argv[1:]
-settings = json.loads(pathlib.Path(os.environ['GEMINI_CLI_SYSTEM_SETTINGS_PATH']).read_text())
-assert '--sandbox' in args and args[args.index('--extensions') + 1] == 'none'
-assert os.environ['GEMINI_SANDBOX'] == 'sandbox-exec'
-assert os.environ['SEATBELT_PROFILE'] == 'permissive-open'
-assert 'SANDBOX' not in os.environ and 'SANDBOX_MOUNTS' not in os.environ
-assert settings['context']['includeDirectories'] == []
-assert settings['mcp']['allowed'][0].startswith('plx-disabled-')
-assert settings['tools']['enableHooks'] is False
-assert settings['hooksConfig']['enabled'] is False
-assert 'run_shell_command' not in settings['tools']['core']
-assert ('write_file' in settings['tools']['core']) == (os.environ['TEST_MODE'] == 'rw')
-assert args[args.index('--approval-mode') + 1] == ('auto_edit' if os.environ['TEST_MODE'] == 'rw' else 'default')
-assert args[args.index('--model') + 1] == 'test-model'
-assert 'test brief' in sys.stdin.read()
-assert pathlib.Path.cwd() == pathlib.Path(os.environ['TEST_REPO']).resolve()
+mode = os.environ['TEST_MODE']
+repo = pathlib.Path(os.environ['TEST_REPO']).resolve()
+settings = json.loads(args[args.index('--settings') + 1])
+perms = settings['permissions']
+assert settings['agentMode'] == ''
+assert '--print=' in args and '--sandbox' in args and '--disable-slash-commands' in args
+assert args[args.index('--input-format') + 1] == 'stream-json'
+assert args[args.index('--output-format') + 1] == 'stream-json'
+for rule in ('command(*)', 'unsandboxed(*)', 'mcp(*)', 'execute_url(*)', 'read_url(*)'):
+    assert rule in perms['deny'], rule
+assert ('write_file(*)' in perms['deny']) == (mode == 'ro')
+assert (f'write_file({repo})' in perms['allow']) == (mode == 'rw')
+assert ('--mode' in args and args[args.index('--mode') + 1] == 'accept-edits') == (mode == 'rw')
+assert args[args.index('--model') + 1] == os.environ.get('TEST_MODEL', 'gemini-4-neon')
+assert args[args.index('--effort') + 1] == os.environ.get('TEST_EFFORT', 'high')
+message = json.loads(sys.stdin.readline())
+assert message['event'] == 'user' and 'test brief' in message['message']['content']
+assert pathlib.Path.cwd() == repo
 case = os.environ.get('TEST_CASE', 'ok')
+usage = {'input_tokens': 10, 'output_tokens': 5, 'thinking_tokens': 2, 'cache_read_tokens': 1}
+def emit(event, body):
+    print(json.dumps({'event': event, event: body}), flush=True)
+emit('init', {'model': os.environ.get('TEST_MODEL', 'gemini-4-neon')})
 if case == 'auth':
-    print('Please set an Auth method', file=sys.stderr)
-    sys.exit(1)
-if case == 'project-auth':
-    print('ProjectIdRequiredError: set GOOGLE_CLOUD_PROJECT', file=sys.stderr)
-    sys.exit(41)
+    print('Authentication required. Please visit the URL to log in:', file=sys.stderr, flush=True)
+    time.sleep(60)
 if case == 'failure':
-    print('sandbox startup failed', file=sys.stderr)
+    print('internal failure', file=sys.stderr)
     sys.exit(1)
 if case == 'malformed':
     print('not json')
 elif case == 'error':
-    print(json.dumps({'response': 'misleading success', 'error': {'message': 'failed'}}))
+    emit('result', {'status': 'ERROR', 'response': 'misleading', 'error': 'quota exhausted'})
 elif case == 'empty':
-    print(json.dumps({'response': ''}))
+    emit('result', {'status': 'SUCCESS', 'response': '',
+                    'denied_actions': [{'action': 'write_file'}]})
 else:
-    print(json.dumps({'response': 'Gemini final answer', 'stats': {}}))
+    emit('result', {'status': 'SUCCESS', 'response': 'Gemini final answer', 'usage': usage,
+                    'num_turns': 1})
 FAKE
-chmod +x "$WORK/bin/gemini" "$WORK/bin/uname"
+chmod +x "$WORK/bin/agy"
 export PATH="$WORK/bin:$PATH" TEST_REPO="$WORK/repo"
 
 # --------------------------------------------------------------------------- #
@@ -66,31 +68,30 @@ for host in claude codex; do
   engine="$ROOT/plugins/$host/plx/bin/plx-engine"
   for mode in ro rw; do
     TEST_MODE="$mode" "$engine" --engine gemini --mode "$mode" --repo "$WORK/repo" \
-      --prompt-file "$WORK/prompt.md" --model test-model --rubric reviewer-correctness \
-      --stdout > "$WORK/answer"
-    grep -qx 'Gemini final answer' "$WORK/answer"
+      --prompt-file "$WORK/prompt.md" --rubric reviewer-correctness \
+      --out "$WORK/answer.out.md" --log "$WORK/answer.log" > /dev/null
+    grep -qx 'Gemini final answer' "$WORK/answer.out.md"
+    grep -q '"reasoning_tokens": 2' "$WORK/answer.usage.json"
   done
-  for case in malformed empty error failure auth project-auth; do
+  TEST_MODE=ro TEST_MODEL=gemini-3.8-flash TEST_EFFORT=low "$engine" --engine gemini --mode ro \
+    --repo "$WORK/repo" --prompt-file "$WORK/prompt.md" --model gemini-3.8-flash --effort low \
+    --stdout | grep -qx 'Gemini final answer'
+  for case in malformed empty error failure auth; do
     expected=1
-    case "$case" in auth|project-auth) expected=3 ;; esac
+    [ "$case" = auth ] && expected=3
     rc=0
     TEST_MODE=ro TEST_CASE="$case" "$engine" --engine gemini --mode ro --repo "$WORK/repo" \
-      --prompt-file "$WORK/prompt.md" --model test-model --stdout > "$WORK/answer" 2> "$WORK/error" || rc=$?
+      --prompt-file "$WORK/prompt.md" --stdout > "$WORK/answer" 2> "$WORK/error" || rc=$?
     [ "$rc" -eq "$expected" ] && [ ! -s "$WORK/answer" ]
   done
-  for args in '--effort high' '--mode full-access' '--codex-passthrough-full-access'; do
+  grep -q 'denied actions: write_file' <(TEST_MODE=ro TEST_CASE=empty "$engine" --engine gemini \
+    --mode ro --repo "$WORK/repo" --prompt-file "$WORK/prompt.md" --stdout 2>&1 || true)
+  for args in '--mode full-access' '--codex-passthrough-full-access'; do
     rc=0
     # Deliberate splitting of constant test arguments.
     TEST_MODE=ro "$engine" --engine gemini --mode ro --repo "$WORK/repo" \
-      --prompt-file "$WORK/prompt.md" --model test-model --stdout $args > "$WORK/answer" 2>&1 || rc=$?
+      --prompt-file "$WORK/prompt.md" --stdout $args > "$WORK/answer" 2>&1 || rc=$?
     [ "$rc" -eq 2 ]
   done
-  mkdir -p "$WORK/repo/.gemini"
-  printf '{"context":{"includeDirectories":["/tmp"]}}\n' > "$WORK/repo/.gemini/settings.json"
-  rc=0
-  TEST_MODE=rw "$engine" --engine gemini --mode rw --repo "$WORK/repo" \
-    --prompt-file "$WORK/prompt.md" --stdout > "$WORK/answer" 2> "$WORK/error" || rc=$?
-  [ "$rc" -ne 0 ] && grep -q 'extra includeDirectories' "$WORK/error"
-  rm "$WORK/repo/.gemini/settings.json"
   echo "$host Gemini transport contracts passed"
 done

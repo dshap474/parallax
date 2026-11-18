@@ -1,6 +1,6 @@
 ---
 name: gemini
-description: Single-engine Gemini CLI passthrough for questions, reviews, plans, and explicit file edits. Supports model selection; no shell execution or multi-model pipeline.
+description: Single-engine Gemini passthrough via the Antigravity CLI (agy) for questions, reviews, plans, and explicit file edits. Supports model and effort selection; no shell execution or multi-model pipeline.
 argument-hint: "<request> [model=<model>]"
 disable-model-invocation: true
 user-invocable: true
@@ -8,7 +8,7 @@ user-invocable: true
 
 # /plx:gemini
 
-Run the request through Gemini CLI only. Do not launch another engine or redo its answer.
+Run the request through Gemini (the Antigravity CLI, `agy`) only. Do not launch another engine or redo its answer.
 Use the packaged helpers on PATH.
 
 ## Execute
@@ -20,19 +20,19 @@ to ..."; tell Gemini it is the requested agent and should do the task directly. 
 only necessary prior context, not your proposed solution.
 
 Use `ro` for questions, reviews, and plans; use `rw` only for explicit editing requests.
-The default model is `auto`; pass an explicit user model unchanged. Gemini has no
-effort setting; say so if the user asks for one. Run it in the background for long calls:
+The default model is `gemini-4-neon` at `high` effort; pass an explicit user model or
+effort (`low|medium|high|xhigh`) unchanged. Run it in the background for long calls:
 
 ```text
 plx-engine --engine gemini --mode <ro|rw> --repo <repo> \
-  --prompt-file <tmp>/prompt.md --model <model> --stdout
+  --prompt-file <tmp>/prompt.md [--model <model>] [--effort <effort>] --stdout
 ```
 
-Gemini cannot run shell commands, including tests; disclose any unrun validation.
-Never bypass a failed sandbox.
+Gemini cannot run shell commands, including tests, or fetch URLs; disclose any unrun
+validation. It can still use Google web search. Never bypass a denied permission.
 
 On failure, return `[PLX:GEMINI FAILED]` with the diagnostic and any partial changes.
-For exit 3, direct the user to authenticate with `gemini` or set `GEMINI_API_KEY`.
+For exit 3, direct the user to sign in by running `agy`.
 Do not retry with another engine or substitute a host answer.
 
 ## Finish

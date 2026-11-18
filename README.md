@@ -51,7 +51,7 @@ Model defaults, override syntax, and per-skill behavior are in
 medium for <task>` in Codex or `/plx:codex use gpt-6.1-sol at high for <task>` in
 Claude Code. See the [Claude model list](https://platform.claude.com/docs/en/models/overview),
 [Codex model list](https://learn.chatgpt.com/docs/models), and
-[Gemini CLI documentation](https://geminicli.com/docs/).
+the model list from `agy models` for Gemini.
 
 The opposite-host passthroughs and the Devin passthrough run with full host access; every other lane is read-only or workspace-confined. See
 [Architecture](docs/ARCHITECTURE.md#runtime-and-safety).

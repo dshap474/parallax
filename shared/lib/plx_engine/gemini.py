@@ -1,14 +1,16 @@
-"""Gemini adapter: one sandboxed `gemini` JSON turn on macOS Seatbelt with pinned system settings.
+"""Gemini adapter: one headless Antigravity CLI (`agy`) stream-json turn under pinned permissions.
 
-System settings override user/project customization without replacing auth:
-read tools in `ro`, file-edit tools added in `rw`; shell, extensions, MCP, hooks,
-agents, telemetry and auto-update disabled. Inherited extra workspace roots are
-rejected because Gemini concatenates them across settings files.
+Session-only settings deny shell commands, sandbox escapes, MCP tools, browser
+actuation and (without --web) URL reads; `ro` also denies every file write and
+`rw` allows writes only inside the repo. Deny rules beat any user or project
+allow rule. Headless agy auto-denies anything that would prompt, and waits
+forever for a browser sign-in when logged out, so the log is watched for that.
+`search_web` has no deny rule and stays available even without --web.
 
 USAGE:
     from plx_engine import gemini
-    gemini.run(lane)              # raises SystemExit(1|3) on failure
-    gemini.usage(raw_json_path)   # normalized usage fields from the JSON stats
+    gemini.run(lane)             # raises SystemExit(1|3) on failure
+    gemini.usage(raw_jsonl_path) # normalized usage fields from the stream-json events
 """
 
 from __future__ import annotations
@@ -16,67 +18,37 @@ from __future__ import annotations
 import json
 import os
 import shutil
-import subprocess
 import traceback
 from pathlib import Path
 
-from .lane import (Lane, append, document, emit_stderr, encode, grep, read_bytes, run_owned,
-                   say, show_tail, tally, truncate)
+from .lane import Lane, append, emit_stderr, encode, events, grep, run_owned, say, show_tail, truncate
 
 # --------------------------------------------------------------------------- #
 # Settings and patterns
 # --------------------------------------------------------------------------- #
 
-UNSET_ENV = ("SANDBOX", "SANDBOX_FLAGS", "SANDBOX_MOUNTS", "SANDBOX_ENV", "BUILD_SANDBOX",
-             "GEMINI_SANDBOX_PROXY_COMMAND", "GEMINI_SYSTEM_MD")
-AUTH_PATTERN = ("Please set an Auth method|Please set.*GEMINI_API_KEY|not authenticated|"
-                "invalid API key|API key not valid|authentication required|"
-                "ProjectIdRequiredError|Error authenticating")
+AUTH_PATTERN = "Authentication required|Please visit the URL to log in|Waiting for authentication"
+DENY_ALWAYS = ["command(*)", "unsandboxed(*)", "mcp(*)", "execute_url(*)"]
 
 
-class _Rejected(Exception):
-    pass
-
-
-def write_settings(settings: str, mode: str, repo: str, web: bool = False) -> None:
-    """Reject inherited extra workspace roots, then write the system settings file."""
-    for source in [Path.home() / ".gemini/settings.json", Path(repo) / ".gemini/settings.json"]:
-        if source.exists():
-            try:
-                existing = json.loads(source.read_text())
-            except (ValueError, OSError):
-                raise _Rejected(f"plx-engine: cannot validate Gemini workspace roots in {source}; "
-                                "plain JSON settings required")
-            if (existing.get("includeDirectories")
-                    or (existing.get("context") or {}).get("includeDirectories")):
-                raise _Rejected(f"plx-engine: Gemini extra includeDirectories are unsupported: {source}")
-    core = ["read_file", "read_many_files", "list_directory", "glob", "search_file_content"]
-    if mode == "rw":
-        core += ["replace", "write_file"]
-    allowed = []
+def settings(mode: str, repo: str, web: bool) -> str:
+    deny = list(DENY_ALWAYS)
+    allow = []
+    if mode == "ro":
+        deny.append("write_file(*)")
+    else:
+        allow.append(f"write_file({os.path.realpath(repo)})")
     if web:
-        core += ["google_web_search", "web_fetch"]
-        allowed = ["web_fetch"]  # headless turns cannot answer its confirmation prompt
-    Path(settings).write_text(json.dumps({
-        "tools": {"core": core, "allowed": allowed, "sandbox": True,
-                  "discoveryCommand": "", "callCommand": "", "enableHooks": False},
-        "context": {"includeDirectories": []}, "mcpServers": {},
-        "mcp": {"serverCommand": "", "allowed": ["plx-disabled-" + Path(settings).parent.name]},
-        "skills": {"enabled": False}, "hooksConfig": {"enabled": False},
-        "admin": {"mcp": {"enabled": False}, "extensions": {"enabled": False}},
-        "experimental": {"enableAgents": False},
-        "general": {"enableAutoUpdate": False},
-        "telemetry": {"enabled": False}, "privacy": {"usageStatisticsEnabled": False}
-    }))
+        allow.append("read_url(*)")
+    else:
+        deny.append("read_url(*)")
+    return json.dumps({"agentMode": "", "permissions": {"allow": allow, "deny": deny}})
 
 
-def os_name() -> str:
-    """`uname -s` as a subprocess (not os.uname) so PATH decides, as in the shell."""
-    try:
-        result = subprocess.run(["uname", "-s"], stdout=subprocess.PIPE)
-    except OSError:
-        return ""
-    return result.stdout.decode("utf-8", "surrogateescape").rstrip("\n")
+def stdin_message(prompt: str) -> bytes:
+    text = Path(prompt).read_bytes().decode("utf-8", "replace")
+    message = {"event": "user", "message": {"role": "user", "content": text}}
+    return encode(json.dumps(message) + "\n")
 
 
 # --------------------------------------------------------------------------- #
@@ -86,62 +58,63 @@ def os_name() -> str:
 
 def run(lane: Lane) -> None:
     truncate(lane.out)
-    if shutil.which("gemini") is None:
-        say("plx-engine: Gemini CLI not found; install @google/gemini-cli and authenticate "
-            "with gemini")
+    if shutil.which("agy") is None:
+        say("plx-engine: Antigravity CLI (agy) not found; install it and sign in by running agy")
         raise SystemExit(1)
-    settings = lane.tmp("gemini-settings.json")
-    raw = lane.tmp("gemini-response.json")
-    approval = "auto_edit" if lane.mode == "rw" else "default"
-    if os_name() == "Darwin":
-        sandbox = "sandbox-exec"
-    else:
-        say("plx-engine: Gemini transport currently requires macOS Seatbelt")
-        raise SystemExit(1)
+    raw = lane.tmp("agy-events.jsonl")
+    message = lane.tmp("agy-input.jsonl")
     try:
-        write_settings(settings, lane.mode, lane.repo, lane.web)
-    except _Rejected as exc:
-        say(str(exc))
-        raise SystemExit(1)
+        Path(message).write_bytes(stdin_message(lane.exec_prompt))
     except Exception:
         emit_stderr(encode(traceback.format_exc()))
         raise SystemExit(1)
 
-    env = {key: value for key, value in os.environ.items() if key not in UNSET_ENV}
-    env.update(GEMINI_CLI_SYSTEM_SETTINGS_PATH=settings, GEMINI_CLI_SYSTEM_DEFAULTS_PATH=settings,
-               GEMINI_SANDBOX=sandbox, SEATBELT_PROFILE="permissive-open")
-    argv = ["gemini", "--sandbox", "--extensions", "none", "--approval-mode", approval,
-            "--model", lane.model, "--output-format", "json"]
+    argv = ["agy", "--print=", "--input-format", "stream-json", "--output-format", "stream-json",
+            "--settings", settings(lane.mode, lane.repo, lane.web), "--sandbox",
+            "--disable-slash-commands", "--model", lane.model]
+    if lane.effort:
+        argv += ["--effort", lane.effort]
+    if lane.mode == "rw":
+        argv += ["--mode", "accept-edits"]
     lane.begin(raw)
-    with open(lane.exec_prompt, "rb") as stdin, open(raw, "wb") as out, \
-            open(lane.log, "wb") as log:
+    with open(message, "rb") as stdin, open(raw, "wb") as out, open(lane.log, "wb") as log:
         rc = run_owned(lane.engine, argv, stdin=stdin, stdout=out, stderr=log, cwd=lane.repo,
-                       env=env)
-    append(lane.log, read_bytes(raw))
+                       stop_when=lambda: grep(AUTH_PATTERN, lane.log))
+    append(lane.log, Path(raw).read_bytes() if os.path.exists(raw) else b"")
+    if grep(AUTH_PATTERN, lane.log):
+        say("plx-engine: Antigravity authentication unavailable; run agy to sign in")
+        raise SystemExit(3)
     if rc != 0:
-        if grep(AUTH_PATTERN, lane.log):
-            say("plx-engine: Gemini authentication unavailable; run gemini to sign in or "
-                "configure GEMINI_API_KEY")
-            show_tail(lane.log, 20)
-            raise SystemExit(3)
-        say(f"plx-engine: Gemini invocation failed (exit {rc}); see log: {lane.log}")
+        say(f"plx-engine: Antigravity invocation failed (exit {rc}); see log: {lane.log}")
         show_tail(lane.log, 20)
         raise SystemExit(1)
     if not write_response(raw, lane.out):
+        show_tail(lane.log, 20)
         raise SystemExit(1)
+
+
+def result(src: str) -> dict:
+    found = {}
+    for event in events(src):
+        if event.get("event") == "result" and isinstance(event.get("result"), dict):
+            found = event["result"]
+    return found
 
 
 def write_response(raw: str, out: str) -> bool:
     try:
-        data = json.loads(Path(raw).read_text())
-        if not isinstance(data, dict) or data.get("error"):
-            raise ValueError("Gemini returned an error envelope")
+        data = result(raw)
+        if not data:
+            raise ValueError("no result event")
+        if data.get("status") != "SUCCESS":
+            raise ValueError(data.get("error") or f"status {data.get('status')}")
         response = data.get("response")
         if not isinstance(response, str) or not response.strip():
-            raise ValueError("Gemini returned no final response")
+            denied = ", ".join(sorted({d.get("action", "?") for d in data.get("denied_actions") or []}))
+            raise ValueError("no final response" + (f"; denied actions: {denied}" if denied else ""))
         Path(out).write_text(response.rstrip() + "\n")
     except (ValueError, OSError) as error:
-        say(f"plx-engine: invalid Gemini response: {error}")
+        say(f"plx-engine: invalid Antigravity response: {error}")
         return False
     except Exception:
         emit_stderr(encode(traceback.format_exc()))
@@ -155,9 +128,10 @@ def write_response(raw: str, out: str) -> bool:
 
 
 def usage(src: str) -> dict:
-    models = (document(src).get("stats") or {}).get("models") or {}
-    rows = tally([(value or {}).get("tokens") or {} for value in models.values()],
-                 ("prompt", "cached", "candidates", "thoughts"))
-    return dict(served=list(models), prompt=rows["prompt"], cached=rows["cached"],
-                cache_write=None, completion=rows["candidates"], reasoning=rows["thoughts"],
-                cost=None, turns=None, source="gemini json stats")
+    served = [e["init"]["model"] for e in events(src)
+              if e.get("event") == "init" and isinstance(e.get("init"), dict) and e["init"].get("model")]
+    tokens = result(src).get("usage") or {}
+    return dict(served=served, prompt=tokens.get("input_tokens"),
+                cached=tokens.get("cache_read_tokens"), cache_write=None,
+                completion=tokens.get("output_tokens"), reasoning=tokens.get("thinking_tokens"),
+                cost=None, turns=result(src).get("num_turns"), source="agy stream-json")

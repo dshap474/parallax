@@ -405,16 +405,25 @@ def spawn(argv: List[str], *, stdin, stdout, stderr, cwd: Optional[str] = None,
         return 126
 
 
-def run_owned(engine: str, argv: List[str], **kwargs) -> int:
+def run_owned(engine: str, argv: List[str], stop_when: Optional[Callable[[], bool]] = None,
+              **kwargs) -> int:
     """Run an engine as an owned child in the wrapper's own process group (a host
     that signals the whole group must still reach it). SIGTERM/SIGINT stop the
-    engine, then the wrapper exits 143/130 and the exit path still records usage."""
+    engine, then the wrapper exits 143/130 and the exit path still records usage.
+    `stop_when`, polled each second, stops an engine that is stuck (e.g. on a login wait)."""
     proc = spawn(argv, **kwargs)
     if isinstance(proc, int):
         return proc
     interrupt_signals()
     try:
-        returncode = proc.wait()
+        returncode = None
+        while returncode is None:
+            try:
+                returncode = proc.wait(timeout=None if stop_when is None else 1)
+            except subprocess.TimeoutExpired:
+                if stop_when():
+                    _stop_owned(proc)
+                    returncode = proc.returncode
     except Interrupted as stop:
         default_signals()
         _stop_owned(proc)

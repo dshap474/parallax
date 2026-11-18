@@ -55,10 +55,12 @@ Flags:
   --web                 give the lane the engine's native web search/fetch tools
                         (codex/grok/claude/gemini; off by default; shell network stays off)
   --model <m>           codex: default gpt-6.1-sol · claude: default claude-opus-5-5 ·
-                        grok: default grok-4.7 · devin: default swe-2-high · gemini: auto
+                        grok: default grok-4.7 · devin: default swe-2-high ·
+                        gemini (via agy): default gemini-4-neon
   --effort <e>          codex: default medium · claude: default medium ·
+                        gemini: default high (low|medium|high|xhigh, per model) ·
                         grok-4.6: always medium · other Grok models: default medium
-                        Gemini and Devin reject --effort; choose a model instead.
+                        Devin rejects --effort; choose a model instead.
   --stdout              print the final message to stdout; temp files auto-cleaned
   --out <f> --log <f>   instead of --stdout: write final message / full log to files
   --usage <f>           write the lane usage record here (default with --out:
@@ -82,7 +84,7 @@ Exit codes:
   0  success — stdout (or --out) holds the engine's final message
   1  engine or wrapper failure — details on stderr / in the log
   2  usage error — bad flags or missing/empty inputs
-  3  not signed in — tell the user to log in (codex login / grok login / claude /login / devin auth login)
+  3  not signed in — tell the user to log in (codex login / grok login / claude /login / agy / devin auth login)
   4  Devin explicitly retryable internal protocol failure — reconcile partial work before retry
   130/143  interrupted by SIGINT/SIGTERM — the engine process was stopped
 """
@@ -98,7 +100,7 @@ DEFAULTS = {
     "grok": ("grok-4.7", "medium"),
     "codex": ("gpt-6.1-sol", "medium"),
     "claude": ("claude-opus-5-5", "medium"),
-    "gemini": ("auto", ""),
+    "gemini": ("gemini-4-neon", "high"),
     "devin": ("swe-2-high", ""),
 }
 
@@ -186,8 +188,6 @@ def validate(lane: Lane) -> None:
         if lane.effort:
             usage_error("Devin does not support --effort; choose an exact model variant "
                         "such as swe-2-medium, swe-2-high, or swe-2-max")
-    elif lane.engine == "gemini" and lane.effort:
-        usage_error("Gemini does not support --effort; use --model instead")
     elif lane.mode == "full-access":
         usage_error("--mode full-access supports only Devin")
     if lane.web and lane.engine == "devin":

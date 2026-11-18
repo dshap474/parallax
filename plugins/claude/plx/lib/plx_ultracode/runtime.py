@@ -108,8 +108,7 @@ class Budget:
         if out is None:
             self.unknown_tokens += 1
         else:
-            # Gemini reports thoughts apart from candidates; the others include reasoning.
-            self.tokens += out + ((usage.get("reasoning_tokens") or 0) if engine == "gemini" else 0)
+            self.tokens += out
         if usage.get("cost_usd") is None:
             self.unknown_cost += 1
         else:

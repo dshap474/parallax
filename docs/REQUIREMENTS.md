@@ -4,14 +4,14 @@ Parallax orchestrates local engine CLIs; it does not host or proxy models.
 
 | Host package | Required host | Required pipeline engines | Optional |
 | --- | --- | --- | --- |
-| Claude Code | authenticated `claude` | authenticated `codex` | `grok`, `gemini`, `devin` |
-| Codex | authenticated `codex` | authenticated `claude` | `grok`, `gemini`, `devin` |
+| Claude Code | authenticated `claude` | authenticated `codex` | `grok`, `agy` (Gemini), `devin` |
+| Codex | authenticated `codex` | authenticated `claude` | `grok`, `agy` (Gemini), `devin` |
 
 The Codex CLI and Claude Code CLI must be available on `PATH`, as must `python3`
 (3.9 or newer): `bin/plx-engine` is a stdlib-only Python program. Review runs its
 correctness rubric on both Codex and Claude, and Simplify uses the opposite engine, by default. Grok overrides and the Grok passthrough use
 Grok 4.6 and require a current CLI and `grok login` or `XAI_API_KEY`. The Gemini
-passthrough requires `@google/gemini-cli`, authentication via `gemini`, and macOS. The
+passthrough requires the Antigravity CLI (`agy`) signed in by running `agy`. The
 Devin passthrough requires the Devin CLI and `devin auth login`. No pipeline requires
 Grok, Gemini, or Devin.
 

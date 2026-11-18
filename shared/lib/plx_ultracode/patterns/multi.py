@@ -12,8 +12,7 @@ def ask(m, i):
 
 
 def key(m):
-    gemini = m.get("engine") == "gemini" or m["model"].startswith("gemini-")
-    return m["model"] if gemini else f"{m['model']}/{m.get('effort', 'medium')}"
+    return f"{m['model']}/{m.get('effort', 'medium')}"
 
 
 answers = parallel(args["models"], ask)

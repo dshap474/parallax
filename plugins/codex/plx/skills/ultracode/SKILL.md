@@ -73,7 +73,7 @@ Map "+500k" in the request to `--budget 500k`.
 **Lane options:**
 - **`engine`** is inferred from the model prefix (`claude-*`, `gpt-*`, `grok-*`,
   `gemini-*`). With no model, the host default is used: `gpt-6.1-sol` at medium.
-- **`effort`** defaults per engine. Gemini takes none.
+- **`effort`** defaults per engine (Gemini: `high`).
 - **`mode`** is `ro` or `rw`. rw lanes run one at a time. Keep `ro` unless the lane owns
   the files it writes.
 - **`rubric`** is a Parallax rubric name, such as `reviewer-correctness`.

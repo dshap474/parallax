@@ -45,8 +45,8 @@ only engine, mode, rubric, model, effort, and whether the lane gets web (`--web`
 
 Lanes have no web unless the caller passes `--web`, which grants only the engine's own
 vendor-side search and fetch: Claude `WebSearch`/`WebFetch`, Codex live `web_search`,
-Gemini `google_web_search`/`web_fetch`, and Grok's built-in search. The sandbox network
-stays off. `--web` is refused for Devin and for full-access transports. Grok's read-only
+Gemini `read_url_content` (its `search_web` is always on), and Grok's built-in search.
+The sandbox network stays off. `--web` is refused for Devin and for full-access transports. Grok's read-only
 sandbox still allows shell network, so a Grok lane without `--web` can reach the network.
 
 - Codex: user config, bundled skills, and the apps connector ignored, web search
@@ -65,8 +65,13 @@ sandbox still allows shell network, so a Grok lane without `--web` can reach the
   instead), and an explicit read-only or workspace kernel sandbox. A sandbox startup
   failure prints `PLX_GROK_SANDBOX_UNAVAILABLE` and never authorizes host-session
   substitution.
-- Gemini: `auto` routing by default, sandbox required (macOS Seatbelt), read tools in
-  `ro` and file-edit tools in `rw`; shell, extensions, MCP, and hooks disabled.
+- Gemini: runs through the Antigravity CLI (`agy`), `gemini-4-neon` at high by default,
+  stream-json print mode with session-only permission rules: shell commands, sandbox
+  escapes, MCP tools, and browser actuation denied; `ro` denies every file write and
+  `rw` allows writes only inside the repo. Deny rules override user and project allow
+  rules, and anything that would prompt is auto-denied headlessly. `search_web` has no
+  deny rule, so a Gemini lane can use Google search even without `--web`. A logged-out
+  `agy` waits for browser sign-in; the wrapper detects that and exits 3.
 - Devin: one-shot print mode, generated config with imports, updates, and subagents
   disabled, workspace-trust prompt skipped, dangerous permission mode, no OS sandbox. Repository-native Devin hooks,
   MCP servers, rules, and skills may still load. The wrapper lists repository guidance,

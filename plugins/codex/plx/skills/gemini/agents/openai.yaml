@@ -1,6 +1,6 @@
 interface:
   display_name: "PLX::Gemini"
-  short_description: "Run one Gemini CLI passthrough"
-  default_prompt: "Use $plx:gemini to send this request to Gemini CLI."
+  short_description: "Run one Gemini passthrough via agy"
+  default_prompt: "Use $plx:gemini to send this request to Gemini via the Antigravity CLI."
 policy:
   allow_implicit_invocation: false

@@ -9,7 +9,7 @@ Both packages expose the same core capabilities with platform-native invocation 
 | KISS | `/plx:kiss` | `$plx:kiss` | Load the user-authored KISS principles into the current context |
 | Other host | `/plx:codex` | `$plx:claude` | Opposite-engine passthrough with full host access; default model/effort can be overridden |
 | Grok | `/plx:grok` | `$plx:grok` | One isolated Grok passthrough; Grok 4.7 at medium by default; explicit Grok 4.6 always uses medium |
-| Gemini | `/plx:gemini` | `$plx:gemini` | One sandboxed Gemini CLI passthrough; `auto` model routing by default; no shell or effort flag |
+| Gemini | `/plx:gemini` | `$plx:gemini` | One permission-confined Gemini passthrough via the Antigravity CLI (`agy`); `gemini-4-neon` at high by default; no shell |
 | Devin | `/plx:devin` | `$plx:devin` | One full-access Devin passthrough; SWE-2 High by default; no generic effort flag |
 | Help | `/plx:help` | `$plx:help` | Load the Parallax skill map and research defaults into context |
 | Unknowns | `/plx:unknown-unknowns` | `$plx:unknown-unknowns` | Host-only blindspot and comprehension work |

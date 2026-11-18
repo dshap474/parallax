@@ -88,7 +88,7 @@ def ping_engine(engine, out):
     prompt = Path(repo + ".prompt")
     prompt.write_text(PING + "\n")
     mode = "full-access" if engine == "devin" else "ro"
-    effort = [] if engine in ("gemini", "devin") else ["--effort", "low"]
+    effort = [] if engine == "devin" else ["--effort", "low"]
     start = time.time()
     rc = subprocess.run(
         [str(PLUGIN / "bin/plx-engine"), "--engine", engine, "--mode", mode, "--repo", repo,

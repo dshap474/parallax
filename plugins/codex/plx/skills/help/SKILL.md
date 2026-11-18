@@ -11,25 +11,26 @@ changes no files.
 
 | Skill | Purpose |
 | --- | --- |
-| `$plx:review` | Opus 5.5 and GPT-6.2 Sol Medium lanes each review correctness; security when relevant. The host verifies findings and fixes confirmed issues. |
-| `$plx:simplify` | Four Opus 5.5 Medium lanes suggest simplifications; the host applies confirmed improvements. |
+| `$plx:review` | Opus and Sol Medium lanes each review correctness; security when relevant. The host verifies findings and fixes confirmed issues. |
+| `$plx:simplify` | Four Opus Medium lanes suggest simplifications; the host applies confirmed improvements. |
 | `$plx:kiss` | Loads KISS principles into context. |
 | `$plx:unknown-unknowns` | Explores blind spots with the host. |
-| `$plx:fanout-and-synthesize` | Host-led GPT-6 Luna max subagent lanes by lens or shard, then one synthesis. |
-| `$plx:adversarial-verification` | Mixed GPT-6.2 Sol Low and Sonnet 5.5 High verifiers try to refute claims; the host keeps survivors. |
-| `$plx:generate-and-filter` | Mixed GPT-6.2 Sol Low and Sonnet 5.5 High lanes generate ideas and judge finalists pairwise; the host recommends one. |
+| `$plx:fanout-and-synthesize` | Host-led Luna max subagent lanes by lens or shard, then one synthesis. |
+| `$plx:adversarial-verification` | Mixed Sol Low and Sonnet High verifiers try to refute claims; the host keeps survivors. |
+| `$plx:generate-and-filter` | Mixed Sol Low and Sonnet High lanes generate ideas and judge finalists pairwise; the host recommends one. |
 | `$plx:ultracode` | Auto mode: the host picks or writes a deterministic multi-engine workflow, runs it with `plx-ultracode`, then synthesizes. |
 | `$plx:claude`, `$plx:grok`, `$plx:gemini`, `$plx:devin` | Direct requests to another engine. |
 
-For web research and documentation lookup, use GPT-6 Luna at max reasoning (`gpt-6-luna`, `max`) in a read-only lane.
+For web research and documentation lookup, use Luna at max reasoning (`luna`, `max`) in a read-only lane.
 Follow explicit user model choices. Recommend relevant skills; invoke them only when the
 user asks. Briefly acknowledge that Parallax context is loaded.
 
 ## Keeping engines current
 
-Parallax pins exact model IDs; newer models reach its defaults through Parallax
-releases. When the user asks to update or check what is available, run these
-(help itself runs none of them):
+Parallax defaults are model classes (`sol`, `opus`, `haiku`, `neon`, `grok`, `swe-high`)
+that resolve to the newest model each engine's CLI lists, so updating a CLI updates the
+defaults. When the user asks to update or check what is available, run these (help itself
+runs none of them):
 
 | Engine | Update | List models |
 | --- | --- | --- |
@@ -40,5 +41,5 @@ releases. When the user asks to update or check what is available, run these
 | Devin | `devin update` | `devin models` |
 | Parallax | `codex plugin marketplace upgrade parallax-marketplace && codex plugin add plx@parallax-marketplace` | — |
 
-Missing optional engines (Grok, Gemini, Devin) are fine; skip them. Any listed model ID
-can be passed explicitly to a passthrough or override without waiting for a release.
+Missing optional engines (Grok, Gemini, Devin) are fine; skip them. Pass an exact model ID
+to a passthrough or override to hold a class back from a newer model.

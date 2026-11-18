@@ -17,6 +17,11 @@ cat > "$WORK/bin/agy" <<'FAKE'
 #!/usr/bin/env python3
 import json, os, pathlib, sys, time
 args = sys.argv[1:]
+if args == ['models']:
+    print('Fetching available models...')
+    print('gemini-4-neon-high\tGemini 4 Neon (High)')
+    print('gemini-3.8-flash-low\tGemini 3.8 Flash (Low)')
+    sys.exit(0)
 mode = os.environ['TEST_MODE']
 repo = pathlib.Path(os.environ['TEST_REPO']).resolve()
 settings = json.loads(args[args.index('--settings') + 1])

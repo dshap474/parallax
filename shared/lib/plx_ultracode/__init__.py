@@ -7,6 +7,6 @@ and replays finished lanes on resume.
 USAGE:
     plx-ultracode run --host claude --repo "$PWD" - <<'PY'
     meta = {"name": "demo", "description": "One lane"}
-    return agent("Summarize README.md in one sentence.", model="claude-haiku-5-5")
+    return agent("Summarize README.md in one sentence.", model="haiku")
     PY
 """

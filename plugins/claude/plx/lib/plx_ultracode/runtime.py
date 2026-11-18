@@ -30,6 +30,7 @@ import types
 
 from plx_engine.cli import DEFAULTS
 from plx_engine.lane import document
+from plx_engine.models import engine_for
 from plx_engine.trace import failure_class, read_text
 
 from .check import SAFE_NAMES, CheckError, check_schema, extract, load
@@ -253,7 +254,8 @@ class Run:
 
     def resolve(self, engine, model, effort, mode, rubric, web):
         if engine is None:
-            engine = next((e for p, e in PREFIXES if model and model.startswith(p)), None)
+            engine = engine_for(model) or next(
+                (e for p, e in PREFIXES if model and model.startswith(p)), None)
             if engine is None and model:
                 raise ScriptError(f"can't infer the engine for model {model!r}: pass engine=")
             engine = engine or ("codex" if self.host == "codex" else "claude")

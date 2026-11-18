@@ -20,11 +20,11 @@ change range and baseline from the user and Git. Read enough code to make the sc
 accurate, and note existing uncommitted work so fixes preserve it.
 
 Run the core `reviewer-correctness` role on two models so their findings can
-corroborate each other: Codex `gpt-6.2-sol` at `medium`, matching `/plx:codex`, and
-Claude `claude-opus-5-5` at `medium` in its own fresh headless lane. Two named models
+corroborate each other: Codex `sol` at `medium`, matching `/plx:codex`, and
+Claude `opus` at `medium` in its own fresh headless lane. Two named models
 replace the pair. Any other explicit engine, model, or effort (for example
-`with all Grok lanes`) applies to every lane; engine-only overrides use `claude-opus-5-5`, `gpt-6.2-sol`,
-or `grok-4.7` at `medium`.
+`with all Grok lanes`) applies to every lane; engine-only overrides use `opus`, `sol`,
+or `grok` at `medium`.
 
 Add one `reviewer-security` lane, on the first correctness model, when requested or when scope touches auth, permissions,
 secrets/config, shell/subprocess execution, sandboxing, network clients, dependencies,

@@ -43,6 +43,16 @@ review. `kiss` and `help` load context only and launch no lanes.
 package (one adapter module per engine). It pins transport settings per engine; callers choose
 only engine, mode, rubric, model, effort, and whether the lane gets web (`--web`).
 
+Defaults and skills name model classes, not versions: `opus`, `sonnet`, `haiku`, `fable`
+(Claude), `sol`, `astra`, `terra`, `luna` (Codex), `neon`, `argon`, `hydrogen`, `flash`
+(Gemini), `grok`, and `swe-medium`, `swe-high`, `swe-max` (Devin). `lib/plx_engine/models.py`
+resolves a class once per lane to the highest version the engine's own CLI lists
+(`codex debug models`, `agy models`, `grok models`, `devin models`); the Claude CLI
+resolves its aliases itself. Updating a CLI therefore moves its lanes to a newer model
+without a Parallax release. Exact IDs pass through unchanged, which is how a caller holds
+a class back. The usage record keeps the class as `model_class` and the exact ID as
+`model`; `plx-engine --resolve <class>` prints the current ID.
+
 Lanes have no web unless the caller passes `--web`, which grants only the engine's own
 vendor-side search and fetch: Claude `WebSearch`/`WebFetch`, Codex live `web_search`,
 Gemini `read_url_content` (its `search_web` is always on), and Grok's built-in search.
@@ -59,13 +69,13 @@ sandbox still allows shell network, so a Grok lane without `--web` can reach the
   wrapper lists physical `AGENTS.md`, `CLAUDE.md`, `CLAUDE.local.md`, and
   `.claude/rules/*.md` files in the prompt, including ignored and untracked ones but
   skipping dependency, cache, and worktree folders.
-- Grok: `grok-4.7` at medium by default (`grok-4.6` always at medium), unattended tool
+- Grok: `grok` at medium by default (`grok-4.6` always at medium), unattended tool
   approval, no planning, subagent, or memory features, Claude/Cursor/Codex
   customization imports disabled (repository guidance is listed in the prompt
   instead), and an explicit read-only or workspace kernel sandbox. A sandbox startup
   failure prints `PLX_GROK_SANDBOX_UNAVAILABLE` and never authorizes host-session
   substitution.
-- Gemini: runs through the Antigravity CLI (`agy`), `gemini-4-neon` at high by default,
+- Gemini: runs through the Antigravity CLI (`agy`), `neon` at high by default,
   stream-json print mode with session-only permission rules: shell commands, sandbox
   escapes, MCP tools, and browser actuation denied; `ro` denies every file write and
   `rw` allows writes only inside the repo. Deny rules override user and project allow

@@ -17,7 +17,7 @@ from __future__ import annotations
 import os
 from typing import List
 
-from . import claude, codex, devin, gemini, grok, trace
+from . import claude, codex, devin, gemini, grok, models, trace
 from .lane import (Interrupted, Lane, abspath, assemble_exec_prompt, clean_temp, emit,
                    init_signals, logical_dir, make_temp_dir, nonempty, read_bytes, say,
                    usage_record, warn_served, write_usage)
@@ -35,6 +35,7 @@ Usage:
     --prompt-file <file> [--rubric <name>] [--model <m>] --stdout
   plx-engine ... --out <file> --log <file>     (instead of --stdout)
   plx-engine --print-rubric <name>             (print prompts/<name>.md and exit)
+  plx-engine --resolve <class>                 (print the exact model ID for a class and exit)
 
 What it does:
   One non-interactive engine turn. Mode `ro` cannot edit; `rw` confines edits to
@@ -54,9 +55,12 @@ Flags:
                         give one rubric-free rw Codex passthrough full host access
   --web                 give the lane the engine's native web search/fetch tools
                         (codex/grok/claude/gemini; off by default; shell network stays off)
-  --model <m>           codex: default gpt-6.2-sol · claude: default claude-opus-5-5 ·
-                        grok: default grok-4.7 · devin: default swe-2-high ·
-                        gemini (via agy): default gemini-4-neon
+  --model <m>           an exact model ID, or a class that resolves to the newest model
+                        the engine's CLI lists: claude opus|sonnet|haiku|fable ·
+                        codex sol|astra|terra|luna · gemini neon|argon|hydrogen|flash ·
+                        grok grok · devin swe-medium|swe-high|swe-max
+                        defaults: codex sol · claude opus · gemini neon · grok grok ·
+                        devin swe-high
   --effort <e>          codex: default medium · claude: default medium ·
                         gemini: default high (low|medium|high|xhigh, per model) ·
                         grok-4.6: always medium · other Grok models: default medium
@@ -66,6 +70,7 @@ Flags:
   --usage <f>           write the lane usage record here (default with --out:
                         <name>.usage.json beside <name>.out.md, else <out>.usage.json)
   --print-rubric <n>    print the named rubric (e.g. reviewer-correctness)
+  --resolve <class>     print the exact model ID a class resolves to (e.g. sol)
   --help                this text
 
 Caller notes:
@@ -78,6 +83,9 @@ Caller notes:
     the engine did not report it. Codex and Gemini report no cost.
   * A served model that does not match --model prints a stderr warning; the
     lane still succeeds. Codex does not report its served model.
+  * A model class is resolved once per lane from the engine's own model list
+    (Claude resolves its aliases itself); the usage record keeps the class as
+    model_class and the exact ID as model.
   * SIGTERM/SIGINT stop the engine process, record usage, and exit 143/130.
 
 Exit codes:
@@ -97,11 +105,11 @@ ADAPTERS = {"codex": codex, "grok": grok, "claude": claude, "devin": devin, "gem
 
 # engine -> (default model, default effort); "" means the engine takes no effort.
 DEFAULTS = {
-    "grok": ("grok-4.7", "medium"),
-    "codex": ("gpt-6.2-sol", "medium"),
-    "claude": ("claude-opus-5-5", "medium"),
-    "gemini": ("gemini-4-neon", "high"),
-    "devin": ("swe-2-high", ""),
+    "grok": ("grok", "medium"),
+    "codex": ("sol", "medium"),
+    "claude": ("opus", "medium"),
+    "gemini": ("neon", "high"),
+    "devin": ("swe-high", ""),
 }
 
 VALUE_FLAGS = {
@@ -149,6 +157,9 @@ def parse_flags(lane: Lane, argv: List[str]) -> None:
         elif arg == "--print-rubric":
             need_value(arg, value)
             print_rubric(lane, value)
+        elif arg == "--resolve":
+            need_value(arg, value)
+            print_model(value)
         elif arg in ("--help", "-h"):
             emit(HELP.encode("utf-8"))
             raise SystemExit(0)
@@ -170,6 +181,22 @@ def print_rubric(lane: Lane, name: str) -> None:
     raise SystemExit(0)
 
 
+def print_model(name: str) -> None:
+    engine = models.engine_for(name)
+    if engine is None:
+        usage_error(f"unknown model class: {name} (classes: {', '.join(models.CLASSES)})")
+    emit((resolve_model(engine, name) + "\n").encode("utf-8"))
+    raise SystemExit(0)
+
+
+def resolve_model(engine: str, model: str) -> str:
+    try:
+        return models.resolve(engine, model)
+    except models.Unresolved as exc:
+        say(f"plx-engine: {exc}")
+        raise SystemExit(3 if exc.auth else 1)
+
+
 # --------------------------------------------------------------------------- #
 # Validation
 # --------------------------------------------------------------------------- #
@@ -187,9 +214,12 @@ def validate(lane: Lane) -> None:
                         "or workspace-confined")
         if lane.effort:
             usage_error("Devin does not support --effort; choose an exact model variant "
-                        "such as swe-2-medium, swe-2-high, or swe-2-max")
+                        "such as swe-high or swe-2-max")
     elif lane.mode == "full-access":
         usage_error("--mode full-access supports only Devin")
+    owner = models.engine_for(lane.model)
+    if owner and owner != lane.engine:
+        usage_error(f"model class {lane.model} belongs to --engine {owner}, not {lane.engine}")
     if lane.web and lane.engine == "devin":
         usage_error("--web supports only codex|grok|claude|gemini")
     if lane.web and (lane.claude_passthrough_full_access or lane.codex_passthrough_full_access):
@@ -230,6 +260,9 @@ def resolve(lane: Lane) -> None:
 
     model, effort = DEFAULTS[lane.engine]
     lane.model = lane.model or model
+    if models.engine_for(lane.model):
+        lane.model_class = lane.model
+        lane.model = resolve_model(lane.engine, lane.model)
     if effort:
         lane.effort = lane.effort or effort
     # Grok 4.6 is tuned and validated only at medium reasoning in Parallax. Keep

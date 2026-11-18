@@ -137,6 +137,7 @@ class Lane:
     prompt: str = ""
     rubric: str = ""
     model: str = ""
+    model_class: str = ""
     effort: str = ""
     out: str = ""
     log: str = ""
@@ -529,7 +530,8 @@ def usage_record(lane: Lane, parse: Parser, rc: int) -> Optional[dict]:
         data = parse(lane.usage_src) if lane.usage_src else dict(served=[], source="none")
         names = sorted(set(data.get("served") or []))
         cost = data.get("cost")
-        record = dict(engine=lane.engine, model=lane.model, served_models=names or None,
+        record = dict(engine=lane.engine, model=lane.model, model_class=lane.model_class or None,
+                      served_models=names or None,
                       model_mismatch=mismatch(lane.model, names), effort=lane.effort or None,
                       mode=lane.mode, exit_code=int(rc), wall_seconds=int(seconds),
                       prompt_tokens=data.get("prompt"), cached_tokens=data.get("cached"),

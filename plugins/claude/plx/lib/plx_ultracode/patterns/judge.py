@@ -2,7 +2,7 @@ meta = {"name": "judge", "description": "Pairwise judges on every finalist pair,
         "whenToUse": "ranking 2+ finalists against a rubric; the host breaks ties",
         "phases": [{"title": "Judge"}]}
 # generate-and-filter: judge every pair, alternate position and model across judges.
-MIX = [{"model": "claude-sonnet-5-5", "effort": "high"}, {"model": "gpt-6.2-sol", "effort": "low"}]
+MIX = [{"model": "sonnet", "effort": "high"}, {"model": "sol", "effort": "low"}]
 if host == "codex":
     MIX = MIX[::-1]
 CALL = {"type": "object", "required": ["winner", "reasons"], "properties": {

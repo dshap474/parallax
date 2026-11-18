@@ -2,7 +2,7 @@ meta = {"name": "generate", "description": "Generators on distinct angles across
         "whenToUse": "open design or naming problems with a wide solution space, before judge",
         "phases": [{"title": "Generate"}]}
 # generate-and-filter: Sonnet high and sol low, similar angles on different models.
-MIX = [{"model": "claude-sonnet-5-5", "effort": "high"}, {"model": "gpt-6.2-sol", "effort": "low"}]
+MIX = [{"model": "sonnet", "effort": "high"}, {"model": "sol", "effort": "low"}]
 if host == "codex":
     MIX = MIX[::-1]
 IDEAS = {"type": "object", "required": ["ideas"], "properties": {"ideas": {"type": "array", "items": {

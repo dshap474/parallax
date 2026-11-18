@@ -57,7 +57,10 @@ fake_prompt="$WORK/grok-prompt.md"
 fake_out="$WORK/grok-out.md"
 fake_log="$WORK/grok.log"
 mkdir -p "$fake_bin"
-printf '%s\n' '#!/usr/bin/env bash' \
+printf '%s\n' \
+  '#!/usr/bin/env bash' \
+  '[ "$1" = models ] && { printf "  grok-4.7\n  swe-2-high\n"; exit 0; }' \
+  '[ "$1 $2" = "debug models" ] && { printf "{\"models\":[{\"slug\":\"gpt-6.2-sol\",\"visibility\":\"list\"}]}\n"; exit 0; }' \
   '# Fake Grok CLI — records argv and returns one successful headless envelope.' \
   'printf '\''%s\n'\'' "$@" > "$PLX_GROK_ARGS_FILE"' \
   'printf '\''{"text":"OK","stopReason":"end_turn","sessionId":""}\n'\''' \
@@ -77,7 +80,10 @@ for flag in --no-auto-update --no-plan --no-subagents --no-memory --no-alt-scree
 done
 assert_contains "read-only" "$fake_args" "Grok ro uses read-only sandbox"
 
-printf '%s\n' '#!/usr/bin/env bash' \
+printf '%s\n' \
+  '#!/usr/bin/env bash' \
+  '[ "$1" = models ] && { printf "  grok-4.7\n  swe-2-high\n"; exit 0; }' \
+  '[ "$1 $2" = "debug models" ] && { printf "{\"models\":[{\"slug\":\"gpt-6.2-sol\",\"visibility\":\"list\"}]}\n"; exit 0; }' \
   'printf '\''%s\n'\'' "$@" > "$PLX_GROK_ARGS_FILE"' \
   'printf '\''{"text":"should not pass","stopReason":"cancelled","sessionId":""}\n'\''' \
   > "$fake_bin/grok"
@@ -92,7 +98,10 @@ if [ "$rc" -eq 1 ] && grep -Fq 'grok turn was cancelled' "$WORK/grok-cancelled.t
 else
   _fail "Grok lowercase cancelled stop reason expected exit 1, got $rc"
 fi
-printf '%s\n' '#!/usr/bin/env bash' \
+printf '%s\n' \
+  '#!/usr/bin/env bash' \
+  '[ "$1" = models ] && { printf "  grok-4.7\n  swe-2-high\n"; exit 0; }' \
+  '[ "$1 $2" = "debug models" ] && { printf "{\"models\":[{\"slug\":\"gpt-6.2-sol\",\"visibility\":\"list\"}]}\n"; exit 0; }' \
   'printf '\''%s\n'\'' "$@" > "$PLX_GROK_ARGS_FILE"' \
   'printf '\''{"text":"OK","stopReason":"end_turn","sessionId":""}\n'\''' \
   > "$fake_bin/grok"
@@ -139,7 +148,10 @@ printf '%s\n' 'native Devin rule' > "$REPO/nested/.devin/rules/native.md"
 printf '%s\n' 'native Devin skill' > "$REPO/nested/.devin/skills/local/SKILL.md"
 printf '%s\n' 'ignored agent guidance' > "$REPO/ignored/AGENTS.md"
 printf '%s\n' '/ignored/' >> "$REPO/.git/info/exclude"
-printf '%s\n' '#!/usr/bin/env bash' \
+printf '%s\n' \
+  '#!/usr/bin/env bash' \
+  '[ "$1" = models ] && { printf "  grok-4.7\n  swe-2-high\n"; exit 0; }' \
+  '[ "$1 $2" = "debug models" ] && { printf "{\"models\":[{\"slug\":\"gpt-6.2-sol\",\"visibility\":\"list\"}]}\n"; exit 0; }' \
   '# Fake Devin CLI — records calls and emits selected ATIF terminal shapes.' \
   'set -u' \
   'printf '\''CALL\n'\'' >> "$PLX_DEVIN_ARGS_FILE"' \
@@ -473,7 +485,10 @@ fi
 
 _head "plx-engine defaults Codex to GPT-6.2 Sol at medium effort"
 fake_codex_args="$WORK/codex-args.txt"
-printf '%s\n' '#!/usr/bin/env bash' \
+printf '%s\n' \
+  '#!/usr/bin/env bash' \
+  '[ "$1" = models ] && { printf "  grok-4.7\n  swe-2-high\n"; exit 0; }' \
+  '[ "$1 $2" = "debug models" ] && { printf "{\"models\":[{\"slug\":\"gpt-6.2-sol\",\"visibility\":\"list\"}]}\n"; exit 0; }' \
   '# Fake Codex CLI — records argv and writes the requested final output.' \
   'printf '\''%s\n'\'' "$@" > "$PLX_CODEX_ARGS_FILE"' \
   'while [ "$#" -gt 0 ]; do' \
@@ -564,7 +579,10 @@ printf '%s\n' '# ignored nested guidance' > "$REPO/ignored-guidance/AGENTS.md"
 printf '%s\n' '# untracked nested guidance' > "$REPO/untracked-guidance/AGENTS.md"
 ln -s AGENTS.md "$REPO/untracked-guidance/CLAUDE.md"
 printf '%s\n' '# path-scoped rule' > "$REPO/.claude/rules/review.md"
-printf '%s\n' '#!/usr/bin/env bash' \
+printf '%s\n' \
+  '#!/usr/bin/env bash' \
+  '[ "$1" = models ] && { printf "  grok-4.7\n  swe-2-high\n"; exit 0; }' \
+  '[ "$1 $2" = "debug models" ] && { printf "{\"models\":[{\"slug\":\"gpt-6.2-sol\",\"visibility\":\"list\"}]}\n"; exit 0; }' \
   '# Fake Claude CLI — records argv and returns one successful stream-json result.' \
   'printf '\''%s\n'\'' "$@" > "$PLX_CLAUDE_ARGS_FILE"' \
   'cat > "$PLX_CLAUDE_PROMPT_FILE"' \
@@ -581,10 +599,10 @@ PATH="$fake_bin:$PATH" PLX_CLAUDE_ARGS_FILE="$fake_claude_args" \
   "$PLUGIN_ROOT/bin/plx-engine" --engine claude --mode ro --repo "$REPO" \
   --prompt-file "$fake_prompt" --out "$fake_out" --log "$fake_log" >/dev/null 2>&1
 rc=$?
-if [ "$rc" -eq 0 ] && grep -qx "claude-opus-5-5" "$fake_claude_args"; then
-  _pass "Claude defaults to pinned Opus 5.5"
+if [ "$rc" -eq 0 ] && grep -qx "opus" "$fake_claude_args"; then
+  _pass "Claude defaults to the opus class (resolved by the claude CLI)"
 else
-  _fail "Claude pinned default failed (exit $rc)"
+  _fail "Claude opus default failed (exit $rc)"
 fi
 
 PATH="$fake_bin:$PATH" PLX_CLAUDE_ARGS_FILE="$fake_claude_args" \

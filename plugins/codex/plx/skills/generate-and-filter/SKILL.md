@@ -17,11 +17,15 @@ case and risks, plus one recommendation and why it beat the others.
 
 ## Workers
 Mix two models for coverage: split generators and judges roughly evenly between
-`gpt-6.2-sol` subagents at low reasoning and `claude-sonnet-5-5` engine lanes at high
+`sol` subagents at low reasoning and `sonnet` engine lanes at high
 effort. Put generators with similar angles on different models, and alternate judges
 between models. Engine lanes are read-only; keep work that writes files or needs web
 research on subagents. An explicit user model or effort replaces this mix. If one worker
 is unavailable, say so and use the other for every lane.
+Model classes (`sol`, `luna`, `terra`, `astra`) name the newest model in that
+family. Before launching native subagents, get the exact ID once with
+`<plugin-root>/bin/plx-engine --resolve <class>`, resolving `<plugin-root>` from this
+`SKILL.md` path by removing `/skills/generate-and-filter/SKILL.md`.
 
 Resolve `<plugin-root>` from this loaded `SKILL.md` path by removing
 `/skills/generate-and-filter/SKILL.md`. Launch each engine lane in the background with
@@ -29,7 +33,7 @@ its brief in a fresh temp directory `<tmp>`:
 
 ```
 <plugin-root>/bin/plx-engine --engine claude --mode ro --repo <repo> \
-  --prompt-file <tmp>/<lane>-brief.md --model claude-sonnet-5-5 --effort high \
+  --prompt-file <tmp>/<lane>-brief.md --model sonnet --effort high \
   --out <tmp>/<lane>.md --log <tmp>/<lane>.log
 ```
 

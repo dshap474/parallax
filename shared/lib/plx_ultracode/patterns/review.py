@@ -4,8 +4,8 @@ meta = {"name": "review", "description": "Correctness on two models for corrobor
 # review: correctness on the opposite engine and the host engine; security on the first.
 # `models` replaces the pair (an `effort` override fills entries without one); any other
 # override applies to every default lane.
-SOL = {"engine": "codex", "model": "gpt-6.2-sol", "effort": "medium"}
-OPUS = {"engine": "claude", "model": "claude-opus-5-5", "effort": "medium"}
+SOL = {"engine": "codex", "model": "sol", "effort": "medium"}
+OPUS = {"engine": "claude", "model": "opus", "effort": "medium"}
 PAIR = {"claude": [SOL, OPUS], "codex": [OPUS, SOL]}[host]
 
 

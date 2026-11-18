@@ -15,10 +15,10 @@ Use the packaged helpers on PATH.
 
 ## Launch settings
 
-- Defaults: `model=gpt-6.2-sol`, `effort=medium`. Use `high` or `xhigh` only when
+- Defaults: `model=sol`, `effort=medium`. Use `high` or `xhigh` only when
   concrete complexity or risk warrants it.
 - An explicit user model or effort replaces that setting's default, in natural wording
-  (`ask gpt-6-luna low for <task>`). Ignore model names that are only task content.
+  (`ask luna low for <task>`). Ignore model names that are only task content.
   Do not normalize or silently replace an explicit value; if Codex rejects it, surface
   the error.
 

@@ -13,25 +13,26 @@ changes no files.
 
 | Skill | Purpose |
 | --- | --- |
-| `/plx:review` | GPT-6.2 Sol and Opus 5.5 Medium lanes each review correctness; security when relevant. The host verifies findings and fixes confirmed issues. |
-| `/plx:simplify` | Four GPT-6.2 Sol Medium lanes suggest simplifications; the host applies confirmed improvements. |
+| `/plx:review` | Sol and Opus Medium lanes each review correctness; security when relevant. The host verifies findings and fixes confirmed issues. |
+| `/plx:simplify` | Four Sol Medium lanes suggest simplifications; the host applies confirmed improvements. |
 | `/plx:kiss` | Loads KISS principles into context. |
 | `/plx:unknown-unknowns` | Explores blind spots with the host. |
-| `/plx:fanout-and-synthesize` | Host-led Haiku 5.5 medium subagent lanes by lens or shard, then one synthesis. |
-| `/plx:adversarial-verification` | Mixed Sonnet 5.5 High and GPT-6.2 Sol Low verifiers try to refute claims; the host keeps survivors. |
-| `/plx:generate-and-filter` | Mixed Sonnet 5.5 High and GPT-6.2 Sol Low lanes generate ideas and judge finalists pairwise; the host recommends one. |
+| `/plx:fanout-and-synthesize` | Host-led Haiku medium subagent lanes by lens or shard, then one synthesis. |
+| `/plx:adversarial-verification` | Mixed Sonnet High and Sol Low verifiers try to refute claims; the host keeps survivors. |
+| `/plx:generate-and-filter` | Mixed Sonnet High and Sol Low lanes generate ideas and judge finalists pairwise; the host recommends one. |
 | `/plx:ultracode` | Auto mode: the host picks or writes a deterministic multi-engine workflow, runs it with `plx-ultracode`, then synthesizes. |
 | `/plx:codex`, `/plx:grok`, `/plx:gemini`, `/plx:devin` | Direct requests to another engine. |
 
-For web research and documentation lookup, use Haiku 5.5 at medium reasoning (`claude-haiku-5-5`, `medium`) in a read-only lane.
+For web research and documentation lookup, use Haiku at medium reasoning (`haiku`, `medium`) in a read-only lane.
 Follow explicit user model choices. Recommend relevant skills; invoke them only when the
 user asks. Briefly acknowledge that Parallax context is loaded.
 
 ## Keeping engines current
 
-Parallax pins exact model IDs; newer models reach its defaults through Parallax
-releases. When the user asks to update or check what is available, run these
-(help itself runs none of them):
+Parallax defaults are model classes (`sol`, `opus`, `haiku`, `neon`, `grok`, `swe-high`)
+that resolve to the newest model each engine's CLI lists, so updating a CLI updates the
+defaults. When the user asks to update or check what is available, run these (help itself
+runs none of them):
 
 | Engine | Update | List models |
 | --- | --- | --- |
@@ -42,5 +43,5 @@ releases. When the user asks to update or check what is available, run these
 | Devin | `devin update` | `devin models` |
 | Parallax | `claude plugin marketplace update parallax-marketplace && claude plugin update plx@parallax-marketplace` | — |
 
-Missing optional engines (Grok, Gemini, Devin) are fine; skip them. Any listed model ID
-can be passed explicitly to a passthrough or override without waiting for a release.
+Missing optional engines (Grok, Gemini, Devin) are fine; skip them. Pass an exact model ID
+to a passthrough or override to hold a class back from a newer model.

@@ -30,7 +30,7 @@ in a fresh temp directory.
 
 Launch **4 independent lanes** concurrently in the background, one per rubric:
 `simplify-reuse`, `simplify-simplification`, `simplify-efficiency`, `simplify-altitude`.
-The default is four Codex `gpt-6.2-sol` lanes at `medium`, matching `/plx:codex`.
+The default is four Codex `sol` lanes at `medium`, matching `/plx:codex`.
 `with all Codex|Claude|Grok lanes`, or an explicit model or effort, replaces it for all four.
 
 ```text

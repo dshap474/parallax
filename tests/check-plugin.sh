@@ -114,11 +114,11 @@ fi
 
 passthrough_ok=1
 for spec in \
-  "$PLX_CLAUDE/skills/codex:codex:--codex-passthrough-full-access:gpt-6.2-sol" \
-  "$PLX_CODEX/skills/claude:claude:--claude-passthrough-full-access:claude-opus-5-5" \
-  "$PLX_CLAUDE/skills/grok:grok::grok-4.7" "$PLX_CODEX/skills/grok:grok::grok-4.7" \
-  "$PLX_CLAUDE/skills/devin:devin:--mode full-access:swe-2-high" \
-  "$PLX_CODEX/skills/devin:devin:--mode full-access:swe-2-high"; do
+  "$PLX_CLAUDE/skills/codex:codex:--codex-passthrough-full-access:sol" \
+  "$PLX_CODEX/skills/claude:claude:--claude-passthrough-full-access:opus" \
+  "$PLX_CLAUDE/skills/grok:grok::grok" "$PLX_CODEX/skills/grok:grok::grok" \
+  "$PLX_CLAUDE/skills/devin:devin:--mode full-access:swe-high" \
+  "$PLX_CODEX/skills/devin:devin:--mode full-access:swe-high"; do
   IFS=: read -r dir engine flag model <<< "$spec"
   skill="$dir/SKILL.md"
   grep -Fq -- "plx-engine --engine $engine" "$skill" || passthrough_ok=0
@@ -133,7 +133,7 @@ else
 fi
 
 simplify_contract_ok=1
-for package_host in "$PLX_CLAUDE:Codex:gpt-6.2-sol:/plx:codex" "$PLX_CODEX:Claude:claude-opus-5-5:\$plx:claude"; do
+for package_host in "$PLX_CLAUDE:Codex:sol:/plx:codex" "$PLX_CODEX:Claude:opus:\$plx:claude"; do
   package="${package_host%%:*}"
   settings="${package_host#*:}"
   engine="${settings%%:*}"
@@ -163,7 +163,7 @@ fi
 
 # Check launch contracts and cross-host copies; prose wording is not a runtime API.
 review_contract_ok=1
-for package_host in "$PLX_CLAUDE:Codex:gpt-6.2-sol:/plx:codex" "$PLX_CODEX:Claude:claude-opus-5-5:\$plx:claude"; do
+for package_host in "$PLX_CLAUDE:Codex:sol:/plx:codex" "$PLX_CODEX:Claude:opus:\$plx:claude"; do
   package="${package_host%%:*}"
   settings="${package_host#*:}"
   engine="${settings%%:*}"
@@ -178,7 +178,7 @@ for package_host in "$PLX_CLAUDE:Codex:gpt-6.2-sol:/plx:codex" "$PLX_CODEX:Claud
     grep -Fq -- "$token" "$skill" || review_contract_ok=0
   done
   grep -Fq "\`$model\`" "$skill" || review_contract_ok=0
-  grep -Fq '`gpt-6.2-sol`' "$skill" && grep -Fq '`claude-opus-5-5`' "$skill" || review_contract_ok=0
+  grep -Fq '`sol`' "$skill" && grep -Fq '`opus`' "$skill" || review_contract_ok=0
   grep -Fq "\`$passthrough\`" "$skill" || review_contract_ok=0
 done
 if [ "$review_contract_ok" -eq 1 ]; then
@@ -213,7 +213,7 @@ for name in ("review", "unknown-unknowns"):
         body = body.replace(f"`{opposite}`", "`OPPOSITE`")
         body = body.replace("request_user_input", "AskUserQuestion")
         if name == "review":
-            opposite_model, same_model = ("Codex `gpt-6.2-sol`", "Claude `claude-opus-5-5`")[::1 if host == "claude" else -1]
+            opposite_model, same_model = ("Codex `sol`", "Claude `opus`")[::1 if host == "claude" else -1]
             body = body.replace(opposite_model, "OPPOSITE `MODEL`").replace(same_model, "SAME `MODEL`")
             body = body.replace("`/plx:codex`", "`OPPOSITE_PASSTHROUGH`").replace("`/plx:claude`", "`OPPOSITE_PASSTHROUGH`")
         bodies.append(" ".join(body.split()))

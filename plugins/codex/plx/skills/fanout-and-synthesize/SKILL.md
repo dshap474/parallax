@@ -18,11 +18,15 @@ recommendation, remaining uncertainty.
 Every lane runs as a native subagent on one model. Do not mix models or launch engine
 lanes.
 
-- **Default:** `gpt-6-luna` at max effort.
+- **Default:** `luna` at max effort.
 - **First argument:** if the first word names a model, every lane uses it instead and
-  the rest is the task (`$plx:fanout-and-synthesize terra <task>`). Short names: `luna`
-  → `gpt-6-luna`, `terra` → `gpt-6.1-terra`, `sol` → `gpt-6.2-sol`, `astra` →
-  `gpt-6-astra`. A full model ID passes through unchanged.
+  the rest is the task (`$plx:fanout-and-synthesize terra <task>`). The short names
+  `luna`, `terra`, `sol`, and `astra` are classes. A full model ID passes through
+  unchanged.
+- Model classes (`sol`, `luna`, `terra`, `astra`) name the newest model in that
+  family. Before launching native subagents, get the exact ID once with
+  `<plugin-root>/bin/plx-engine --resolve <class>`, resolving `<plugin-root>` from this
+  `SKILL.md` path by removing `/skills/fanout-and-synthesize/SKILL.md`.
 - Effort stays max unless the user names one. If the model is unavailable, say so and
   stop; do not substitute.
 

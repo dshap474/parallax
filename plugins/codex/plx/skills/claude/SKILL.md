@@ -14,10 +14,10 @@ Resolve `<plugin-root>` from this loaded `SKILL.md` path by removing
 
 ## Launch settings
 
-- Defaults: `model=claude-opus-5-5`, `effort=medium`. Use `high` or `xhigh` only when
+- Defaults: `model=opus`, `effort=medium`. Use `high` or `xhigh` only when
   concrete complexity or risk warrants it.
 - An explicit user model or effort replaces that setting's default, in natural wording
-  (`ask claude-opus-5-5 at max for <task>`). Ignore model names that are only task content.
+  (`ask opus at max for <task>`). Ignore model names that are only task content.
   Do not normalize or silently replace an explicit value; if Claude rejects it, surface
   the error.
 

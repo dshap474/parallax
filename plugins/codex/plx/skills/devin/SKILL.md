@@ -14,8 +14,8 @@ Resolve `<plugin-root>` from this loaded `SKILL.md` path by removing
 
 ## Model
 
-- Default: `model=swe-2-high`. SWE-2 medium, high, or max resolve to `swe-2-medium`,
-  `swe-2-high`, or `swe-2-max`; pass any other explicit model ID unchanged. Ignore model
+- Default: `model=swe-high`. The classes `swe-medium`, `swe-high`, and `swe-max` resolve
+  to the newest SWE model at that tier; pass any other explicit model ID unchanged. Ignore model
   names that are only task content.
 - Devin has no effort setting. If the user asks for one apart from a model variant,
   ask them to choose an exact variant instead.

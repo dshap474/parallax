@@ -29,7 +29,7 @@ in a fresh temp directory.
 
 Launch **4 independent lanes** concurrently in the background, one per rubric:
 `simplify-reuse`, `simplify-simplification`, `simplify-efficiency`, `simplify-altitude`.
-The default is four Claude `claude-opus-5-5` lanes at `medium`, matching `$plx:claude`.
+The default is four Claude `opus` lanes at `medium`, matching `$plx:claude`.
 `with all Codex|Claude|Grok lanes`, or an explicit model or effort, replaces it for all four.
 If the host sandbox blocks Claude network or keychain access, request narrowly scoped host approval for that call; keep Claude safe mode active.
 

@@ -20,7 +20,7 @@ to ..."; tell Gemini it is the requested agent and should do the task directly. 
 only necessary prior context, not your proposed solution.
 
 Use `ro` for questions, reviews, and plans; use `rw` only for explicit editing requests.
-The default model is `gemini-4-neon` at `high` effort; pass an explicit user model or
+The default model is `neon` at `high` effort; pass an explicit user model or
 effort (`low|medium|high|xhigh`) unchanged. Run it in the background for long calls:
 
 ```text

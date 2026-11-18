@@ -20,12 +20,11 @@ recommendation, remaining uncertainty.
 Every lane runs as a native subagent on one model. Do not mix models or launch engine
 lanes.
 
-- **Default:** `claude-haiku-5-5` at medium effort.
+- **Default:** `haiku` at medium effort.
 - **First argument:** if the first word names a model, every lane uses it instead and
-  the rest is the task (`/plx:fanout-and-synthesize sonnet <task>`). Short names:
-  `haiku` → `claude-haiku-5-5`, `sonnet` → `claude-sonnet-5-5`, `opus` →
-  `claude-opus-5-5`, `fable` → `claude-fable-5-1`. A full model ID passes through
-  unchanged.
+  the rest is the task (`/plx:fanout-and-synthesize sonnet <task>`). The classes `haiku`,
+  `sonnet`, `opus`, and `fable` are Claude Code aliases for the newest model in each
+  family. A full model ID passes through unchanged.
 - Effort stays medium unless the user names one. If the model is unavailable, say so and
   stop; do not substitute.
 

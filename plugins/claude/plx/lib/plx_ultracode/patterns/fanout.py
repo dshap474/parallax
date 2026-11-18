@@ -2,8 +2,8 @@ meta = {"name": "fanout", "description": "Independent lanes on one model, one pe
         "whenToUse": "broad questions, research sweeps, or sharded reads that split into 2-8 independent angles",
         "phases": [{"title": "Fanout"}]}
 # fanout-and-synthesize: one model for every lane, never mixed; effort stays unless named.
-DEFAULT = {"claude": {"model": "claude-haiku-5-5", "effort": "medium"},
-           "codex": {"model": "gpt-6-luna", "effort": "max"}}[host]
+DEFAULT = {"claude": {"model": "haiku", "effort": "medium"},
+           "codex": {"model": "luna", "effort": "max"}}[host]
 lenses = args["lenses"]
 if not 2 <= len(lenses) <= 8:
     raise ValueError("fanout takes 2-8 lenses")

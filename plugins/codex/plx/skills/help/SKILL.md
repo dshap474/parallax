@@ -15,11 +15,15 @@ changes no files.
 | `$plx:simplify` | Four Opus Medium lanes suggest simplifications; the host applies confirmed improvements. |
 | `$plx:kiss` | Loads KISS principles into context. |
 | `$plx:unknown-unknowns` | Explores blind spots with the host. |
-| `$plx:fanout-and-synthesize` | Host-led Luna max subagent lanes by lens or shard, then one synthesis. |
+| `$plx:fanout-and-synthesize` | Luna max lanes by lens or shard, then one synthesis by the host. |
 | `$plx:adversarial-verification` | Mixed Sol Low and Sonnet High verifiers try to refute claims; the host keeps survivors. |
 | `$plx:generate-and-filter` | Mixed Sol Low and Sonnet High lanes generate ideas and judge finalists pairwise; the host recommends one. |
-| `$plx:ultracode` | Auto mode: the host picks or writes a deterministic multi-engine workflow, runs it with `plx-ultracode`, then synthesizes. |
+| `$plx:ultracode` | Auto mode: the host picks or writes a deterministic multi-engine workflow, runs it, then synthesizes. |
 | `$plx:claude`, `$plx:grok`, `$plx:gemini`, `$plx:devin` | Direct requests to another engine. |
+
+Every skill that launches models runs through one engine, `plx-run`: the skill says what to
+do, and a shipped workflow (`ask`, `review`, `simplify`, `fanout`, `verify`, `generate`,
+`judge`, ...) or an Ultracode script holds the lanes, models, and safety settings.
 
 For web research and documentation lookup, use Luna at max reasoning (`luna`, `max`) in a read-only lane.
 Follow explicit user model choices. Recommend relevant skills; invoke them only when the

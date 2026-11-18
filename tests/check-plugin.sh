@@ -114,20 +114,23 @@ fi
 
 passthrough_ok=1
 for spec in \
-  "$PLX_CLAUDE/skills/codex:codex:--codex-passthrough-full-access:sol" \
-  "$PLX_CODEX/skills/claude:claude:--claude-passthrough-full-access:opus" \
-  "$PLX_CLAUDE/skills/grok:grok::grok" "$PLX_CODEX/skills/grok:grok::grok" \
-  "$PLX_CLAUDE/skills/devin:devin:--mode full-access:swe-high" \
-  "$PLX_CODEX/skills/devin:devin:--mode full-access:swe-high"; do
-  IFS=: read -r dir engine flag model <<< "$spec"
+  "$PLX_CLAUDE/skills/codex:codex:sol" "$PLX_CODEX/skills/claude:claude:opus" \
+  "$PLX_CLAUDE/skills/grok:grok:grok" "$PLX_CODEX/skills/grok:grok:grok" \
+  "$PLX_CLAUDE/skills/gemini:gemini:neon" "$PLX_CODEX/skills/gemini:gemini:neon" \
+  "$PLX_CLAUDE/skills/devin:devin:swe-high" "$PLX_CODEX/skills/devin:devin:swe-high"; do
+  IFS=: read -r dir engine model <<< "$spec"
   skill="$dir/SKILL.md"
-  grep -Fq -- "plx-engine --engine $engine" "$skill" || passthrough_ok=0
-  grep -Fq -- "--model <model>" "$skill" || passthrough_ok=0
-  grep -Fq -- "$model" "$skill" || passthrough_ok=0
-  [ -z "$flag" ] || grep -Fq -- "$flag" "$skill" || passthrough_ok=0
+  grep -Fq -- "--name ask" "$skill" || passthrough_ok=0
+  grep -Fq -- "\"engine\": \"$engine\"" "$skill" || passthrough_ok=0
+  grep -Fq -- "\`$model\`" "$skill" || passthrough_ok=0
 done
+if grep -Fq 'FULL = ["codex", "claude", "devin"]' "$PLX_ROOT/shared/lib/plx_run/patterns/ask.py"; then
+  :
+else
+  passthrough_ok=0
+fi
 if [ "$passthrough_ok" -eq 1 ]; then
-  _pass "single-engine passthroughs launch their engine with the default model and access flag"
+  _pass "single-engine passthroughs run the ask workflow with their engine and default model"
 else
   _fail "single-engine passthrough launch contract drift"
 fi
@@ -142,7 +145,7 @@ for package_host in "$PLX_CLAUDE:Codex:sol:/plx:codex" "$PLX_CODEX:Claude:opus:\
   passthrough="${settings#*:}"
   skill="$package/skills/simplify/SKILL.md"
   grep -Fq "\`$model\`" "$skill" || simplify_contract_ok=0
-  grep -Fq -- '--model <model>' "$skill" || simplify_contract_ok=0
+  grep -Fq -- '--name simplify' "$skill" || simplify_contract_ok=0
   for rubric in reuse simplification efficiency altitude; do
     grep -Fq "simplify-$rubric" "$skill" || simplify_contract_ok=0
   done
@@ -153,7 +156,7 @@ else
   _fail "Simplify fixed-shape contract drift"
 fi
 
-if grep -Eq 'plx-engine|--mode (ro|rw)' \
+if grep -Eq 'plx-engine|plx-run run|--mode (ro|rw)' \
      "$PLX_CLAUDE"/skills/{kiss,help}/SKILL.md \
      "$PLX_CODEX"/skills/{kiss,help}/SKILL.md; then
   _fail "KISS and Help must remain context-only"
@@ -174,7 +177,7 @@ for package_host in "$PLX_CLAUDE:Codex:sol:/plx:codex" "$PLX_CODEX:Claude:opus:\
   for role in correctness security; do
     grep -Fq "reviewer-$role" "$skill" || review_contract_ok=0
   done
-  for token in '--mode ro' '--model <model> --effort <effort>'; do
+  for token in '--name review' '--text brief=<tmp>/brief.md'; do
     grep -Fq -- "$token" "$skill" || review_contract_ok=0
   done
   grep -Fq "\`$model\`" "$skill" || review_contract_ok=0
@@ -199,7 +202,7 @@ errors = []
 # These workflows differ only in native invocation, model polarity, and host transport.
 # Compare normalized bodies to catch a change shipped to only one host, independently
 # of headings, line wrapping, or the particular wording chosen for shared instructions.
-for name in ("review", "unknown-unknowns"):
+for name in ("review", "unknown-unknowns", "grok", "gemini", "devin"):
     bodies = []
     for host in ("claude", "codex"):
         body = (root / f"plugins/{host}/plx/skills/{name}/SKILL.md").read_text().split("---", 2)[2]
@@ -207,6 +210,7 @@ for name in ("review", "unknown-unknowns"):
         body = re.sub(r"If the host sandbox blocks Claude or Grok network/keychain access,.*?(?:active|transport)\.", "HOST_BOUNDARY", body, flags=re.S)
         body = re.sub(r"For Grok calls,.*?active\.", "HOST_BOUNDARY", body, flags=re.S)
         body = re.sub(r"Launch each lane as its own background (?:Bash|shell) call.*?its `--log`\.", "LAUNCH_RULE", body, flags=re.S)
+        body = re.sub(r"(?:Launch|Run) it as one (?:background )?(?:Bash|shell) call.*?(?:sleep|files)\.", "LAUNCH_RULE", body, flags=re.S)
         body = body.replace("<plugin-root>/bin/", "").replace("$plx:", "/plx:")
         body = body.replace(f"--host {host}", "--host HOST")
         opposite = "claude" if host == "codex" else "codex"
@@ -285,7 +289,7 @@ rm -f -- "$atomic_source"
 
 for package in "$PLX_CLAUDE" "$PLX_CODEX"; do
   label="$(basename "$(dirname "$package")")"
-  for tool in plx-engine plx-skill; do
+  for tool in plx-run plx-engine plx-skill; do
     [ -x "$package/bin/$tool" ] && _pass "$label bin/$tool" || _fail "$label bin/$tool"
   done
   for rubric in reviewer-correctness reviewer-security simplify-reuse simplify-simplification simplify-efficiency simplify-altitude; do
@@ -353,9 +357,9 @@ else
 fi
 
 explain_output="$("$PLX_ROOT/tests/explain-skill.sh" codex review)"
-if printf '%s\n' "$explain_output" | grep -q 'plx-engine --engine' &&
+if printf '%s\n' "$explain_output" | grep -q 'plx-run run' &&
    printf '%s\n' "$explain_output" | grep -q 'reviewer-correctness' &&
-   printf '%s\n' "$explain_output" | grep -q 'plx-eval finish'; then
+   printf '%s\n' "$explain_output" | grep -q 'plx-run finish'; then
   _pass "skill explanation shows the Review launch and trace steps"
 else
   _fail "skill explanation omitted the Review launch or trace steps"

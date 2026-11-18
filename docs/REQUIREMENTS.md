@@ -8,7 +8,7 @@ Parallax orchestrates local engine CLIs; it does not host or proxy models.
 | Codex | authenticated `codex` | authenticated `claude` | `grok`, `agy` (Gemini), `devin` |
 
 The Codex CLI and Claude Code CLI must be available on `PATH`, as must `python3`
-(3.9 or newer): `bin/plx-engine` is a stdlib-only Python program. Review runs its
+(3.9 or newer): `bin/plx-run` and `bin/plx-engine` are stdlib-only Python programs. Review runs its
 correctness rubric on both Codex and Claude, and Simplify uses the opposite engine, by default. Grok overrides and the Grok passthrough use
 Grok 4.6 and require a current CLI and `grok login` or `XAI_API_KEY`. The Gemini
 passthrough requires the Antigravity CLI (`agy`) signed in by running `agy`. The
@@ -17,7 +17,7 @@ Grok, Gemini, or Devin.
 
 ## Engine contract
 
-All packages invoke `bin/plx-engine` with:
+Skills run `bin/plx-run`, which launches every lane as one `bin/plx-engine` process:
 
 ```text
 plx-engine --engine codex|claude|grok|gemini --mode ro|rw --repo <absolute-path> \
@@ -48,8 +48,8 @@ in [Architecture](ARCHITECTURE.md#runtime-and-safety).
 ## Optional trace capture
 
 Set `PLX_TRACE_DB` to an absolute SQLite path, or put a literal `PLX_TRACE_DB=<path>`
-line in `~/.config/parallax/env`. Then `plx-engine` records every launched lane and
-`plx-eval finish` closes each skill run. With neither set, capture is disabled and every
+line in `~/.config/parallax/env`. Then `plx-engine` records every launched lane,
+`plx-run` records each run, and `plx-run finish` attaches the host's outcome and report. With neither set, capture is disabled and every
 call is a no-op. Recording is best-effort and never changes an engine's exit code. See
 [Architecture](ARCHITECTURE.md#optional-trace-capture) for grouping, the schema, and
 privacy.

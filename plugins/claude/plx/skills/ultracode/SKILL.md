@@ -9,7 +9,7 @@ user-invocable: true
 # /plx:ultracode
 
 Parallax's automatic mode. The user names the task; you choose how to orchestrate it.
-Write a short Python script, and `plx-ultracode` runs it deterministically: each
+Write a short Python script, and `plx-run`, the engine every Parallax skill runs on, executes it deterministically: each
 `agent()` call is a headless engine lane on Claude, Codex, Grok or Gemini, each call is
 journaled, and finished lanes replay on resume. Pick a built-in pattern, combine
 patterns, or write the shape the task needs.
@@ -33,7 +33,7 @@ Note `git status`. Then use one background Bash call with the script in a quoted
 heredoc. Never write the script into the repository:
 
 ```
-plx-ultracode run --host claude --repo "$PWD" [--budget 500k] [--args '<json>'] - <<'PY'
+plx-run run --host claude --repo "$PWD" [--budget 500k] [--args '<json>'] - <<'PY'
 meta = {"name": "review-changes", "description": "Review changed files, verify findings"}
 ...
 PY
@@ -42,7 +42,7 @@ PY
 Disable the Bash sandbox for this one call only, because lanes need engine logins and
 network. Each engine keeps its own sandbox. Wait for the exit notification. Only read
 the progress output if the user asks for status. To run a pattern directly:
-`plx-ultracode run --host claude --name verify --args '<json>'`.
+`plx-run run --host claude --name verify --args '<json>'`.
 
 Map "+500k" in the request to `--budget 500k`.
 
@@ -57,7 +57,7 @@ Map "+500k" in the request to `--budget 500k`.
   (`nonlocal` is fine). `json.loads`/`json.dumps` and `dedent` are provided.
 - In a comprehension, don't build lambdas that read the loop variable. Use
   `parallel(items, fn)` instead.
-- `plx-ultracode check -` validates a script without spending anything.
+- `plx-run check -` validates a script without spending anything.
 
 ## API
 
@@ -78,7 +78,8 @@ Map "+500k" in the request to `--budget 500k`.
   `gemini-*`). With no model, the host default is used: `opus` at medium.
 - **`effort`** defaults per engine (Gemini: `high`).
 - **`mode`** is `ro` or `rw`. rw lanes run one at a time. Keep `ro` unless the lane owns
-  the files it writes.
+  the files it writes. Full host access (`mode="full"`, and so Devin) is reserved for the
+  shipped `ask` workflow; use the passthrough skills for it.
 - **`rubric`** is a Parallax rubric name, such as `reviewer-correctness`.
 - **`web=True`** gives the lane the engine's own web search and fetch tools. Set it for
   research, live facts and source checking; leave it off for code work. Lanes never have
@@ -108,7 +109,7 @@ dependency between items, then `parallel(...)` again should be a pipeline.
 
 ## Patterns
 
-`plx-ultracode list` shows the patterns, and `plx-ultracode list <name>` prints a
+`plx-run list` shows the patterns, and `plx-run list <name>` prints a
 pattern's source. Pattern sources are also worked examples of the dialect. Prefer a
 pattern when it fits.
 
@@ -121,6 +122,7 @@ pattern when it fits.
 | `multi` | the same brief on user-named models | the user's models. Missing effort means medium |
 | `review` | correctness on two models, optional security | `reviewer-correctness` on Codex `sol` and Claude `opus` medium; security on the first |
 | `dry` | loop-until-dry discovery | host default worker. Each issue is verified by a 2-of-3 lens vote |
+| `simplify` | the four cleanup rubrics on one model | the opposite engine at medium; you apply the fixes |
 
 **Overrides:** change a pattern's `engine`, `model`, `models` or `effort` only for a real
 reason, and pass it as `"reason"` in the args: the user's words, or a concrete cause
@@ -167,14 +169,14 @@ Parallax adds a rule here: put an item's verifiers on different vendors.
 ## Resume and debug
 
 - Every run prints its script path, journal and run ID.
-- To iterate: `plx-ultracode stop <id>` if it is still running, edit the printed script,
-  then `plx-ultracode run --host claude --script-path <p> --resume <id>`.
+- To iterate: `plx-run stop <id>` if it is still running, edit the printed script,
+  then `plx-run run --host claude --script-path <p> --resume <id>`.
   Unchanged calls replay instantly. Resume reuses the earlier run's `--args` unless you
   pass new ones, and chained resumes keep every earlier result. Edited calls, and everything that depends on them, run live.
 - A cached rw result replays without redoing its edits. If an rw lane was interrupted,
   resume refuses until you inspect the tree and pass `--rerun-interrupted-rw`.
 - Before diagnosing an empty or unexpected result, read the journal, or run
-  `plx-ultracode show <id> --journal`. Each lane's brief, output, log and usage are in
+  `plx-run show <id> --journal`. Each lane's brief, output, log and usage are in
   the run's `lanes/` folder.
 
 ## Report

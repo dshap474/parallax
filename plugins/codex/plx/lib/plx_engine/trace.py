@@ -5,7 +5,7 @@ Capture is on only when PLX_TRACE_DB, or one literal `PLX_TRACE_DB=<abs-path>` l
 no-op. Capture never changes a lane's exit code. Rows hold full prompts, logs and
 outputs: sensitive local data, never committed or published.
 
-A lane joins a run by, in order: PLX_TRACE_RUN (set by plx-ultracode), a
+A lane joins a run by, in order: PLX_TRACE_RUN (set by plx-run), a
 `plx-<skill>.<suffix>` prompt directory, or the fresh temp directory holding its
 prompt. Any other lane is a standalone run. `plx-eval finish` closes a run with its
 skill, outcome, report, and per-finding evaluation.

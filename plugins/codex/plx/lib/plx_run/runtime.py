@@ -1,11 +1,11 @@
-"""Ultracode runtime: run one checked script, every agent() a plx-engine lane.
+"""plx-run runtime: run one checked script, every agent() a plx-engine lane.
 
 Threads wait on blocking plx-engine subprocesses; only the leaf subprocess holds the
 concurrency semaphore, so nested parallel()/pipeline() can never starve a pool.
 Every call is journaled by a content key, so a resumed run replays finished lanes.
 
 USAGE:
-    from plx_ultracode.runtime import Run
+    from plx_run.runtime import Run
     run = Run(run_dir, repo="/abs/repo", host="claude", args={}, budget=None,
               cache={}, concurrency=12)
     result = run.execute(meta, code)        # the script's return value
@@ -41,8 +41,13 @@ from .check import SAFE_NAMES, CheckError, check_schema, extract, load
 
 CAP = max(1, min(16, (os.cpu_count() or 4) - 2))
 MAX_AGENTS, MAX_ITEMS = 1000, 4096
-ENGINES = ("claude", "codex", "grok", "gemini")
-PREFIXES = (("claude-", "claude"), ("gpt-", "codex"), ("grok-", "grok"), ("gemini-", "gemini"))
+ENGINES = ("claude", "codex", "grok", "gemini", "devin")
+PREFIXES = (("claude-", "claude"), ("gpt-", "codex"), ("grok-", "grok"), ("gemini-", "gemini"),
+            ("swe-", "devin"))
+# Full host access: only shipped workflows run by name, and only on these transports.
+FULL_ARGS = {"codex": ["--mode", "rw", "--codex-passthrough-full-access"],
+             "claude": ["--mode", "rw", "--claude-passthrough-full-access"],
+             "devin": ["--mode", "full-access"]}
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
 PLX_ENGINE = os.path.join(ROOT, "bin", "plx-engine")
 PATTERNS = os.path.join(os.path.dirname(os.path.realpath(__file__)), "patterns")
@@ -122,8 +127,10 @@ class Budget:
 
 
 class Run:
-    def __init__(self, run_dir, repo, host, args, budget, cache, concurrency=CAP):
+    def __init__(self, run_dir, repo, host, args, budget, cache, concurrency=CAP,
+                 skill="ultracode", trusted=False):
         self.dir, self.repo, self.host, self.args = run_dir, repo, host, args
+        self.skill, self.trusted = skill, trusted
         self.run_id = os.path.basename(run_dir)
         self.budget, self.cache = Budget(budget), cache
         self.cap = max(1, min(concurrency, CAP))
@@ -177,7 +184,7 @@ class Run:
         scope = {"__builtins__": {n: getattr(builtins, n) for n in SAFE_NAMES}}
         scope.update(api or self.api())
         exec(code, scope)
-        return scope["__ultracode__"]()
+        return scope["__plx_script__"]()
 
     def phase(self, title):
         if self.cancel.is_set():
@@ -261,8 +268,16 @@ class Run:
             engine = engine or ("codex" if self.host == "codex" else "claude")
         if engine not in ENGINES:
             raise ScriptError(f"engine must be one of {', '.join(ENGINES)}, got {engine!r}")
-        if mode not in ("ro", "rw"):
-            raise ScriptError(f"mode must be 'ro' or 'rw', got {mode!r}")
+        if mode not in ("ro", "rw", "full"):
+            raise ScriptError(f"mode must be 'ro', 'rw' or 'full', got {mode!r}")
+        if mode == "full":
+            if not self.trusted:
+                raise ScriptError("mode='full' is reserved for shipped workflows run by --name")
+            if engine not in FULL_ARGS or rubric or web:
+                raise ScriptError("mode='full' needs a rubric-free, web-free codex, claude or "
+                                  "devin lane")
+        elif engine == "devin":
+            raise ScriptError("devin lanes run only with mode='full'")
         if rubric and not os.path.isfile(os.path.join(ROOT, "prompts", f"{rubric}.md")):
             raise ScriptError(f"no such rubric: {rubric}")
         default_model, default_effort = DEFAULTS[engine]
@@ -275,18 +290,19 @@ class Run:
         path = os.path.join(self.dir, "lanes", aid)
         with open(path + ".brief.md", "w", encoding="utf-8") as handle:
             handle.write(brief)
-        argv = [sys.executable, PLX_ENGINE, "--engine", spec.engine, "--mode", spec.mode,
-                "--repo", self.repo, "--prompt-file", path + ".brief.md", "--model", spec.model,
+        argv = [sys.executable, PLX_ENGINE, "--engine", spec.engine]
+        argv += FULL_ARGS[spec.engine] if spec.mode == "full" else ["--mode", spec.mode]
+        argv += ["--repo", self.repo, "--prompt-file", path + ".brief.md", "--model", spec.model,
                 "--out", path + ".out.md", "--log", path + ".log"]
         argv += ["--effort", spec.effort] if spec.effort else []
         argv += ["--rubric", spec.rubric] if spec.rubric else []
         argv += ["--web"] if spec.web else []
-        writer = self.rw_lock if spec.mode == "rw" else contextlib.nullcontext()
+        writer = self.rw_lock if spec.mode != "ro" else contextlib.nullcontext()
         with writer, self.sem:  # a queued writer must not hold a concurrency slot
             if self.cancel.is_set():
                 raise Cancelled()
             # Opt-in trace capture files this lane under the run, by label and attempt.
-            env = dict(os.environ, PLX_TRACE_RUN=self.run_id, PLX_TRACE_SKILL="ultracode",
+            env = dict(os.environ, PLX_TRACE_RUN=self.run_id, PLX_TRACE_SKILL=self.skill,
                        PLX_TRACE_LABEL=label or aid, PLX_TRACE_ATTEMPT="2" if not retry else "1")
             with open(path + ".err", "wb") as err:
                 proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, env=env,
@@ -306,7 +322,9 @@ class Run:
                 return handle.read()
         if rc in (130, 143) or self.cancel.is_set():
             raise Cancelled()
-        if rc == 1 and retry:
+        if rc == 4:  # Devin transient failure: the host reconciles before any rerun
+            raise LaneFailed("transient", f"{spec.engine} transient failure (exit 4), log {path}.log")
+        if rc == 1 and retry and spec.mode != "full":  # a full-access replay could repeat side effects
             # A bad model ID or exhausted credit fails the same way twice: don't respawn.
             cause = failure_class(rc, (read_text(path + ".log") or "") + (read_text(path + ".err") or ""))
             if cause in ("model", "quota"):
@@ -424,7 +442,7 @@ def override(name, args):
     chosen = {k: args[k] for k in OVERRIDE_KEYS if k in args}
     if not chosen:
         return None
-    reason = "user-named" if name == "multi" else str(args.get("reason") or "").strip()
+    reason = "user-named" if name in ("multi", "ask") else str(args.get("reason") or "").strip()
     if not reason:
         raise WorkflowError(f"pattern {name}: overriding {', '.join(chosen)} needs a 'reason'")
     return dict(workflow=name, chosen=chosen, reason=reason)

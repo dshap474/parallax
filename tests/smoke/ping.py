@@ -44,30 +44,23 @@ SKILLS = {
     "grok": (PING, "finish", "PONG"),
     "gemini": (PING, "finish", "PONG"),
     "devin": (PING, "finish", "PONG"),
-    "review": ("calc.py, report only", "launch", "review-pair"),
-    "simplify": ("calc.py, report only", "launch", "simplify-4"),
+    "review": ("calc.py, report only", "launch", "run:review"),
+    "simplify": ("calc.py, report only", "launch", "run:simplify"),
     "unknown-unknowns": ("what am I missing about average() in calc.py? one short answer", "finish", "answer"),
-    "fanout-and-synthesize": ("summarize calc.py from two lenses: correctness and naming", "launch", "agent"),
-    "adversarial-verification": ("claim: average([]) in calc.py raises ZeroDivisionError", "launch", "agent-or-engine"),
-    "generate-and-filter": ("ideas for a better name for calc.py's average()", "launch", "agent-or-engine"),
-    "ultracode": ("use the review pattern on calc.py, report only", "launch", "ultracode"),
+    "fanout-and-synthesize": ("summarize calc.py from two lenses: correctness and naming", "launch", "run:fanout"),
+    "adversarial-verification": ("claim: average([]) in calc.py raises ZeroDivisionError", "launch", "run:verify"),
+    "generate-and-filter": ("ideas for a better name for calc.py's average()", "launch", "run:generate"),
+    "ultracode": ("use the review pattern on calc.py, report only", "launch", "run:"),
 }
 TIMEOUT = {"launch": 240, "finish": 300}
 
 
 def matched(expect, cmds, agents):
-    engine = " ".join(c for c in cmds if "plx-engine" in c and "--engine" in c)
-    if expect == "review-pair":
-        return (engine.count("reviewer-correctness") >= 2
-                and "--engine codex" in engine and "--engine claude" in engine)
-    if expect == "simplify-4":
-        return all(f"simplify-{d}" in engine for d in ("reuse", "simplification", "efficiency", "altitude"))
-    if expect == "agent":
-        return bool(agents)
-    if expect == "agent-or-engine":
-        return bool(agents) or bool(engine)
-    if expect == "ultracode":
-        return any("plx-ultracode run" in c for c in cmds)
+    # Every lane-launching skill runs one plx-run workflow; "run:" alone accepts any script.
+    if expect.startswith("run:"):
+        name = expect[4:]
+        runs = [c for c in cmds if "plx-run run" in c]
+        return any(f"--name {name}" in c for c in runs) if name else bool(runs)
     return False
 
 

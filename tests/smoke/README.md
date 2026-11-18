@@ -53,8 +53,8 @@ python3 tests/smoke/ping.py review simplify           # selected skills
 
 `ping.py` asks each engine for `PONG` through `plx-engine`, then runs each skill on a
 headless Claude Code host against a throwaway calc fixture. Lane-launching skills are
-stopped as soon as they launch the expected work (Review's two correctness lanes,
-Simplify's four lanes, subagents, or `plx-ultracode run`). Context-only skills and
+stopped as soon as they launch the expected work (
+the skill's `plx-run run --name <workflow>` call). Context-only skills and
 passthroughs run to their short answer. Any fixture edit fails the ping. Engines that
 are not signed in are skipped along with their passthrough. A full ping takes about a
 minute and a few cents. It covers the Claude Code host only and does not prove a

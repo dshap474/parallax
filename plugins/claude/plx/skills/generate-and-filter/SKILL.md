@@ -9,91 +9,72 @@ user-invocable: true
 # Generate-and-Filter
 
 Generate many ideas, filter them to a few distinct finalists, and judge those finalists
-head to head. You lead: you choose the angles, write the rubric, and make the
-recommendation. Works for any choice among ideas: designs, names, approaches,
-architectures, strategies. This judges ideas; it does not build them.
+head to head, with the `generate` and `judge` workflows. You lead: you choose the
+angles, write the rubric, filter, and make the recommendation. Works for any choice
+among ideas: designs, names, approaches, architectures, strategies. This judges ideas;
+it does not build them.
+
+Use the packaged helpers on PATH.
 
 ## Goal
 The requested number of genuinely different options (default three), each with its
 case and risks, plus one recommendation and why it beat the others.
 
-## Workers
-Mix two models for coverage: split generators and judges roughly evenly between
-`sonnet` subagents at high effort and `sol` engine lanes at low
-effort. Put generators with similar angles on different models, and alternate judges
-between models. Engine lanes are read-only; keep work that writes files or needs web
-research on subagents. An explicit user model or effort replaces this mix. If one worker
-is unavailable, say so and use the other for every lane.
-
-Use the packaged helpers on PATH. Launch each engine lane in the background with its
-brief in a fresh temp directory `<tmp>`:
-
-```
-plx-engine --engine codex --mode ro --repo <repo> \
-  --prompt-file <tmp>/<lane>-brief.md --model sol --effort low \
-  --out <tmp>/<lane>.md --log <tmp>/<lane>.log
-```
-
-Launch each lane as its own background Bash call (`run_in_background: true`) running
-exactly one `plx-engine` command: no `&`, `nohup`, loops, or output redirection, so a lane
-that cannot start fails visibly. Each call's exit notifies you; never poll or sleep. Read a
-lane's `--out` file only after its call exits; if it exits non-zero, read the call's
-output and its `--log`.
-
-If the host sandbox blocks the engine's network or keychain access, request narrowly
-scoped host approval for the wrapper call; keep its sandbox active. Record the run (Trace), then delete `<tmp>` when
-done.
+## Lanes
+Both workflows alternate two models: `sonnet` at high effort and `sol` at low effort. Generators with neighbouring angles land
+on different models, and judges alternate models and A/B position. An explicit user
+model or effort replaces this mix: pass `"models": [{"model": "<model>", "effort":
+"<effort>"}, ...]` with the user's words as `"reason"`. If one model is unavailable, say
+so and rerun with the other for every lane (`"reason": "<model> unavailable"`). Set
+`"web": true` on `generate` when ideas need web research. Lanes are read-only.
 
 ## Rubric
 Before generating, write a short rubric from the user's goal and constraints: what a
-strong option must do, what disqualifies one. If the goal is too vague to judge
-against, ask the user before spending lanes.
+strong option must do, what disqualifies one. If the goal is too vague to judge against,
+ask the user before spending lanes.
 
 ## Flow
-1. Generate: at least two generator lanes, each with a distinct angle (for example
-   conventional, contrarian, user-first, constraint-first, borrowed from another
-   domain); you decide how many. Each returns several concise idea briefs.
-2. Filter: merge duplicates and near-duplicates, cut ideas that fail the rubric, and
-   pick finalists that differ meaningfully from each other, not just the top scorers.
-3. Judge: compare every pair of finalists with independent judge lanes. Each judge
-   sees two briefs and the rubric and returns which is stronger and why.
-4. Recommend: rank by pairwise wins and the strength of the reasons; break ties
-   yourself.
+In a fresh temp directory `<tmp>`:
+
+1. **Generate.** Write `<tmp>/generate.json`: `{"goal": "<goal and constraints>",
+   "rubric": "<rubric>", "angles": ["<distinct angle>", ...], "per_lane": <n>}`. Use at
+   least two angles (for example conventional, contrarian, user-first,
+   constraint-first, borrowed from another domain); you decide how many.
+
+   ```
+   plx-run run --host claude --repo <repo> --skill generate-and-filter --name generate \
+     --args @<tmp>/generate.json
+   ```
+
+2. **Filter.** From the result's `ideas`, merge duplicates and near-duplicates, cut
+   ideas that fail the rubric, and pick finalists that differ meaningfully from each
+   other, not just the top scorers.
+3. **Judge.** Write `<tmp>/judge.json`: `{"rubric": "<rubric>", "finalists": [<finalist
+   briefs, in neutral order>]}`, then run it the same way with `--name judge`. Every
+   pair of finalists gets an independent judge.
+4. **Recommend.** Rank by pairwise `wins` and the strength of the judges' reasons; break
+   ties yourself.
+
+Launch it as one background Bash call (`run_in_background: true`) with the Bash sandbox disabled (`dangerouslyDisableSandbox: true`), because lanes need engine logins and network; each engine keeps its own sandbox. Wait for the exit notification; never poll or sleep. The output prints the run ID, one line per lane (`✗ … → null (reason)` marks a failed lane; "not signed in" means the user must log in to that CLI), and ends with `--- result ---` and the workflow's result.
 
 ## Invariants
-- Generators and judges are independent; never reveal your favourite or another
-  lane's output.
-- Present finalists in neutral order and alternate A/B position across judges.
+- Generators and judges are independent; never reveal your favourite in the goal,
+  rubric, or finalist briefs.
 - Judge with the rubric and reasons, not vote count alone.
 - Read-only. Do not build, prototype, or edit files.
 
-## Stop rules
-If a lane fails or returns nothing useful, respawn it once or proceed without it and
-say so. Report how many ideas were generated, merged, and cut. Stop any remaining
-lanes before finishing.
+## Report
+Report how many ideas were generated, merged, and cut, the finalists with their case and
+risks, and the recommendation.
 
-## Trace
+## Record
 
-Before deleting `<tmp>`, save your final report as `<tmp>/report.md` and record the run:
+Save your final report as `<tmp>/report.md` and record it against the run ID:
 
 ```
-plx-eval finish --skill generate-and-filter --host claude --host-model <your model ID> \
-  --repo <repo> --run-dir <tmp> --outcome <pass|fail|partial|aborted> \
-  --verification <pass|fail|not-run> --report-file <tmp>/report.md
+plx-run finish <run-id> --repo <repo> --outcome <pass|fail|partial|aborted> \
+  --verification <pass|fail|not-run> --host-model <your model ID> \
+  --report-file <tmp>/report.md
 ```
 
-It does nothing when trace capture is off. If it fails, say so in one line and continue.
-
-## Per-generator brief
-Goal and constraints: <same for every generator>
-Rubric: <the rubric>
-Your angle: <one distinct angle>
-Work independently. Return several distinct idea briefs: the idea, why it fits, key
-references or evidence, and risks.
-
-## Per-judge brief
-Goal and rubric: <same for every judge>
-Option A: <brief>
-Option B: <brief>
-Compare these two against the rubric. Return the stronger option, the decisive
-reasons, and the main weakness of each.
+It does nothing when trace capture is off. If it fails, say so in one line and continue. Then delete `<tmp>`.

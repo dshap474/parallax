@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""plx-ultracode — Parallax Ultracode: deterministic multi-engine workflows.
+"""plx-run — the Parallax engine: every skill runs a deterministic multi-engine workflow.
 
 Runnable by path (or through a PATH symlink) under any python3 3.9+, stdlib only.
-The logic lives in the plx_ultracode package under ../lib; every agent() call is a
+The logic lives in the plx_run package under ../lib; every agent() call is a
 plx-engine lane, so engine safety flags stay pinned in the plx-engine adapters.
 
 USAGE:
-    plx-ultracode run --host claude|codex [--repo DIR] [--args JSON] [--budget 500k] - <<'PY'
+    plx-run run --host claude|codex [--repo DIR] [--args JSON] [--budget 500k] - <<'PY'
     meta = {"name": "demo", "description": "One lane"}
     return agent("Summarize README.md in one sentence.")
     PY
-    plx-ultracode run --host claude --name fanout --args '{"task": "...", "lenses": [...]}'
-    plx-ultracode check --script-path script.py
-    plx-ultracode show wf_ID [--journal] | stop wf_ID | list
+    plx-run run --host claude --name fanout --args '{"task": "...", "lenses": [...]}'
+    plx-run check --script-path script.py
+    plx-run show wf_ID [--journal] | stop wf_ID | list
 """
 
 import os
@@ -31,7 +31,7 @@ if os.environ.get("PYTHONHASHSEED") != "0":
 # Resolve symlinks so lib/ and prompts/ are found via a PATH symlink.
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "lib"))
 
-from plx_ultracode.cli import main  # noqa: E402
+from plx_run.cli import main  # noqa: E402
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))

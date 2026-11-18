@@ -6,25 +6,23 @@ argument-hint: "<question, coding task, or plan request>"
 
 # $plx:grok
 
-Run the request through Grok only. Return its answer without redoing or
-reviewing the work. Do not launch other engines or subagents.
+Run the request through Grok only, with the `ask` workflow. Return its answer without
+redoing or reviewing the work. Do not launch other engines.
 
 Resolve `<plugin-root>` from this loaded `SKILL.md` path by removing
 `/skills/grok/SKILL.md`. Use its packaged helpers in `<plugin-root>/bin/`.
 
-## Launch settings
+## Settings
 
-- Defaults: `model=grok`, `effort=medium`.
+- Defaults: `grok` at `medium` effort.
 - An explicit user model always replaces the default. An explicit effort replaces the
-  default for models other than `grok-4.6`; Grok 4.6 always resolves to `medium`.
-  Natural wording is enough (`ask grok-4.7-build-fast low for <task>`). Ignore model
-  names that are only task content. Apart from
-  pinning Grok 4.6 to medium, do not normalize or silently replace an explicit value;
-  if Grok rejects it, surface the error.
+  default for models other than `grok-4.6`, which always runs at `medium`. Natural
+  wording is enough (`ask grok-4.7-build-fast low for <task>`). Ignore model names that
+  are only task content. If Grok rejects a value, surface the error.
+- Set `write` to `true` only for explicit implementation or editing. Questions, audits,
+  investigations, reviews, plans, and "don't code yet" requests stay read-only.
 
-Always pass both values as `--model <model> --effort <effort>`.
-
-## Execute
+## Brief
 
 Note `git status` first so you can attribute changes afterwards. In a fresh temp
 directory `<tmp>`, write `<tmp>/prompt.md` with the task, preserving the user's
@@ -33,39 +31,35 @@ to ..."; in `## Context`, tell Grok it is the requested agent and should do the 
 directly. Add only necessary prior decisions, constraints, or paths. Keep your own
 analysis and proposed solution out of the brief.
 
-Use `ro` for questions, audits, investigations, reviews, plans, and "don't code yet"
-requests. Use `rw` only for explicit implementation or editing. Run it in the
-background for long calls:
+## Run
 
 ```
-<plugin-root>/bin/plx-engine --engine grok --mode <ro|rw> --repo <repo> \
-  --prompt-file <tmp>/prompt.md --model <model> --effort <effort> --stdout
+<plugin-root>/bin/plx-run run --host codex --repo <repo> --skill grok --name ask \
+  --args '{"engine": "grok", "model": "<model>", "effort": "<effort>", "write": <true|false>}' \
+  --text prompt=<tmp>/prompt.md
 ```
 
-If the host sandbox blocks network or keychain access, request narrowly scoped host approval
-for the wrapper call. Keep the engine sandbox active.
-
-Judge success by the exit code; `AuthorizationRequired` on stderr can be non-fatal.
-On failure, stop. Do not perform the task in the host session, switch engines,
-or synthesize a substitute answer. Return `[PLX:GROK FAILED]` with the diagnostic and
-any partial changes; for exit 3, direct the user to `grok login`.
+Run it as one shell call with narrowly scoped host approval, because the lane needs engine logins and network, and Claude lanes cannot read their keychain login from inside the Codex sandbox; the engine keeps its own sandbox. Run long tasks in the background and wait on the call itself, not on its files. The output prints the run ID, one line per lane (`✗ … → null (reason)` marks a failed lane; "not signed in" means the user must log in to that CLI), and ends with `--- result ---` and the workflow's result.
 
 ## Finish
 
-On success, emit the engine's final output verbatim. If it changed files, append diff
-statistics for this run only, not pre-existing edits. Record the run (Trace), then delete `<tmp>`.
+On success, emit the result verbatim. If it changed files, append diff statistics for
+this run only, not pre-existing edits. On failure, stop. Do not perform the task in the
+host session, switch engines, or synthesize a substitute answer. Return
+`[PLX:GROK FAILED]` with the diagnostic and any partial changes; if Grok is not signed
+in, direct the user to `grok login`.
 
-## Trace
+## Record
 
-Before deleting `<tmp>`, save your final report as `<tmp>/report.md` and record the run:
+Save your final report as `<tmp>/report.md` and record it against the run ID:
 
 ```
-<plugin-root>/bin/plx-eval finish --skill grok --host codex --host-model <your model ID> \
-  --repo <repo> --run-dir <tmp> --outcome <pass|fail|partial|aborted> \
-  --verification <pass|fail|not-run> --report-file <tmp>/report.md
+<plugin-root>/bin/plx-run finish <run-id> --repo <repo> --outcome <pass|fail|partial|aborted> \
+  --verification <pass|fail|not-run> --host-model <your model ID> \
+  --report-file <tmp>/report.md
 ```
 
-It does nothing when trace capture is off. If it fails, say so in one line and continue.
+It does nothing when trace capture is off. If it fails, say so in one line and continue. Then delete `<tmp>`.
 
 Request:
 

@@ -6,16 +6,19 @@ Parallax ships two host-native plugins over one runtime contract.
 Claude Code host                         Codex host
 /plx:* skills                            $plx:<skill> skills
       │                                        │
-      └────────── package-local plx-engine ────┘
-                    │
+      └────────── package-local plx-run ───────┘
+                    │  one plx-engine process per lane
         Codex · Claude · Grok · Gemini · Devin
 ```
 
 ## Host responsibilities
 
 The current host synthesizes Review and Simplify findings, applies confirmed fixes, and performs the final gate. Each headless lane is
-one isolated `plx-engine` process. Model defaults per skill are listed in
-[Commands](COMMANDS.md).
+one isolated `plx-engine` process. Skills never launch lanes themselves: each runs a
+shipped `plx-run` workflow (`ask` for the passthroughs; `review`, `simplify`, `fanout`,
+`verify`, `generate`, `judge`) or, for Ultracode, a host-written script. The workflow
+holds lane shape, model defaults, and access; the skill holds scope, briefs, synthesis,
+and fixes. Model defaults per skill are listed in [Commands](COMMANDS.md).
 
 ## Package boundaries
 
@@ -101,10 +104,12 @@ No skill pushes,
 opens a pull request, merges, tags, releases, deploys, or publishes without separate
 authority. Runtime briefs, logs, and outputs live in `plx-`-prefixed temp directories
 removed by the engine's confined, non-recursive cleanup. Parallax adds no hooks, telemetry,
-MCP, or target-repo `.parallax/` state. The one persistent exception is Ultracode's run
-home, `~/.local/state/parallax/ultracode/<repo>-<hash>/`, which holds each run's script,
-journal, and lane outputs so runs can resume; `plx-ultracode` refuses a home inside
-the repository.
+MCP, or target-repo `.parallax/` state. The one persistent exception is the run home,
+`~/.local/state/parallax/runs/<repo>-<hash>/`, which holds each run's script, journal,
+and lane outputs so runs can resume; `plx-run` keeps the newest 50 runs per repo and
+refuses a home inside the repository. Full-access lanes (`mode="full"`) run only from
+unmodified shipped workflows launched by name, so a host-written script can never reach
+them.
 
 ### Optional trace capture
 
@@ -125,15 +130,15 @@ code. A lane row holds:
 - served models, tokens, cost, and turns from the usage record.
 
 A lane joins a run by, in order:
-1. `PLX_TRACE_RUN`, which `plx-ultracode` sets for its lanes;
+1. `PLX_TRACE_RUN`, which `plx-run` sets for its lanes;
 2. a `plx-<skill>.<suffix>` prompt directory;
 3. the fresh temp directory holding its prompt.
 
-Any other lane is a standalone run. Each lane-launching skill calls `plx-eval finish`
-once, before deleting its temp directory. That call names the skill and records the
+Any other lane is a standalone run. `plx-run` records each run itself, tagged with the
+skill (`--skill`) and with its script as the host trace. Each skill then calls
+`plx-run finish <run-id>` once, before deleting its temp directory, to record the
 outcome and the final report. Review and Simplify also record a disposition for every
-finding (`evaluation_json`). `plx-ultracode` records each run itself, with its script
-as the host trace. `PLX_TRACE_CALLER` tags runs that tests or other tools start, so they
+finding (`evaluation_json`). `PLX_TRACE_CALLER` tags runs that tests or other tools start, so they
 can be excluded from usage analysis.
 
 Connections enable WAL and a five-second busy timeout. Schema version 2 databases migrate

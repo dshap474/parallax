@@ -1,10 +1,10 @@
-"""Ultracode script checks: meta literal, restricted-dialect lint, compile, JSON schema.
+"""plx-run script checks: meta literal, restricted-dialect lint, compile, JSON schema.
 
 Pure functions: no I/O, no threads. The restriction keeps scripts deterministic and
 resumable; it is not a security boundary (the host that writes them has a shell).
 
 USAGE:
-    from plx_ultracode.check import CheckError, load, check_schema, extract
+    from plx_run.check import CheckError, load, check_schema, extract
     meta, code = load(source, "/path/script.py")   # raises CheckError (all violations)
     check_schema({"type": "object", "properties": {"ok": {"type": "boolean"}}})
     value, errors = extract(final_text, schema)
@@ -51,7 +51,7 @@ class CheckError(Exception):
 
 
 def load(source: str, path: str):
-    """Validate a script and return (meta, code). The code defines __ultracode__()."""
+    """Validate a script and return (meta, code). The code defines __plx_script__()."""
     try:
         tree = ast.parse(source, filename=path)
     except SyntaxError as exc:
@@ -63,7 +63,7 @@ def load(source: str, path: str):
     if problems:
         raise CheckError(sorted(set(problems), key=_line_order))
     # A top-level `return` parses fine; wrapping the body makes it legal to compile.
-    wrapper = ast.FunctionDef(name="__ultracode__", args=ast.arguments(
+    wrapper = ast.FunctionDef(name="__plx_script__", args=ast.arguments(
         posonlyargs=[], args=[], vararg=None, kwonlyargs=[], kw_defaults=[], kwarg=None,
         defaults=[]), body=tree.body or [ast.Pass()], decorator_list=[], returns=None,
         type_comment=None, lineno=1, col_offset=0)
@@ -106,14 +106,14 @@ def lint(tree):
     defined = defined_names(tree)
     for node in ast.walk(tree):
         if isinstance(node, BANNED):
-            yield node, f"{type(node).__name__} is not allowed in ultracode scripts"
+            yield node, f"{type(node).__name__} is not allowed in plx-run scripts"
         elif isinstance(node, ast.ExceptHandler) and node.type is None:
             yield node, "bare `except:` would swallow stop and script errors: use `except Exception:`"
         elif isinstance(node, ast.Attribute) and node.attr.startswith("_"):
             yield node, f"'.{node.attr}': private attributes are not allowed"
         elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) \
                 and node.id not in defined and node.id not in SAFE_NAMES and node.id not in API:
-            yield node, f"'{node.id}': {HINT.get(node.id, 'not available in ultracode scripts')}"
+            yield node, f"'{node.id}': {HINT.get(node.id, 'not available in plx-run scripts')}"
         elif isinstance(node, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
             yield from late_bound_lambdas(node)
 

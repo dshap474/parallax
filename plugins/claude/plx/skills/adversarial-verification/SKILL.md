@@ -9,77 +9,64 @@ user-invocable: true
 # Adversarial Verification
 
 Put claims, findings, or outputs in front of independent verifiers whose job is to
-refute them. You lead: you pick what to verify, choose the lenses, and decide what
-survives. Works for any claim: a plan, a diagnosis, review findings, research
-conclusions, a factual draft, or your own earlier answer.
+refute them, with the `verify` workflow. You lead: you pick what to verify, choose the
+lenses, and decide what survives. Works for any claim: a plan, a diagnosis, review
+findings, research conclusions, a factual draft, or your own earlier answer.
+
+Use the packaged helpers on PATH.
 
 ## Goal
 A verdict per item: survived, refuted, or uncertain, with the deciding evidence.
 
-## Workers
-Mix two models for coverage: split verifiers roughly evenly between `sonnet`
-subagents at high effort and `sol` engine lanes at low effort. Put each item's
-verifiers on different models. Engine lanes are read-only; keep work that writes files
-or needs web research on subagents. An explicit user model or effort replaces this mix.
-If one worker is unavailable, say so and use the other for every lane.
-
-Use the packaged helpers on PATH. Launch each engine lane in the background with its
-brief in a fresh temp directory `<tmp>`:
-
-```
-plx-engine --engine codex --mode ro --repo <repo> \
-  --prompt-file <tmp>/<lane>-brief.md --model sol --effort low \
-  --out <tmp>/<lane>.md --log <tmp>/<lane>.log
-```
-
-Launch each lane as its own background Bash call (`run_in_background: true`) running
-exactly one `plx-engine` command: no `&`, `nohup`, loops, or output redirection, so a lane
-that cannot start fails visibly. Each call's exit notifies you; never poll or sleep. Read a
-lane's `--out` file only after its call exits; if it exits non-zero, read the call's
-output and its `--log`.
-
-If the host sandbox blocks the engine's network or keychain access, request narrowly
-scoped host approval for the wrapper call; keep its sandbox active. Record the run (Trace), then delete `<tmp>` when
-done.
+## Lanes
+The workflow splits each item's verifiers across two models: `sonnet` at high effort and `sol` at low effort. An explicit user
+model or effort replaces this mix: pass `"models": [{"model": "<model>", "effort":
+"<effort>"}, ...]` with the user's words as `"reason"`. If one model is unavailable, say
+so and rerun with the other for every lane (`"reason": "<model> unavailable"`). Set
+`"web": true` when items need web research. Lanes are read-only.
 
 ## Sizing
-List the items first; split compound claims into separately checkable ones. Give each
-item at least two verifiers, each with a distinct lens that matches how it could fail
-(correctness, evidence/sources, reproduction, edge cases, security, feasibility). Scale
-verifiers to how costly a wrong item would be; you decide how many.
+List the items first; split compound claims into separately checkable ones. Each item
+gets `votes` verifiers (at least two, the default). Pass `lenses` that match how the
+items could fail (correctness, evidence/sources, reproduction, edge cases, security,
+feasibility); an item's verifiers take them in turn. Scale votes to how costly a wrong
+item would be.
+
+## Run
+In a fresh temp directory `<tmp>`, write `<tmp>/args.json`:
+`{"items": [{"claim": "<one claim>", "evidence": "<what supports it>"}, ...],
+"lenses": [...], "votes": <n>}` plus any `models`, `reason`, and `web`.
+
+```
+plx-run run --host claude --repo <repo> --skill adversarial-verification --name verify \
+  --args @<tmp>/args.json
+```
+
+Launch it as one background Bash call (`run_in_background: true`) with the Bash sandbox disabled (`dangerouslyDisableSandbox: true`), because lanes need engine logins and network; each engine keeps its own sandbox. Wait for the exit notification; never poll or sleep. The output prints the run ID, one line per lane (`✗ … → null (reason)` marks a failed lane; "not signed in" means the user must log in to that CLI), and ends with `--- result ---` and the workflow's result. The result lists each item with `survived` (a majority failed to
+refute it) and every verifier's verdict, evidence, and confidence. Null verifiers count
+against survival.
 
 ## Invariants
-- Verifiers are independent and see only the item, its stated evidence, and their
-  lens; never share your expected verdict or another verifier's answer.
+- Verifiers are independent and see only the item, its stated evidence, and their lens;
+  never put your expected verdict in an item.
 - Verifiers try to refute. When they cannot decide, the default is refuted.
-- An item survives only if a majority of its verifiers fail to refute it.
 - Weight by evidence, not vote count: one concrete counterexample beats several
-  unsupported passes. Verify critical claims yourself before relying on them.
+  unsupported passes, so overrule `survived` when the evidence demands it and say so.
+  Verify critical claims yourself before relying on them.
 - Read-only. Verifiers do not fix what they find.
 
-## Stop rules
-If a verifier fails or returns nothing useful, respawn it once or proceed without it
-and say so. Stop any remaining lanes before finishing.
-
 ## Report
-Survivors first, then refuted items with the refuting evidence, then uncertain items
-and what would settle them.
+Survivors first, then refuted items with the refuting evidence, then uncertain items and
+what would settle them.
 
-## Trace
+## Record
 
-Before deleting `<tmp>`, save your final report as `<tmp>/report.md` and record the run:
+Save your final report as `<tmp>/report.md` and record it against the run ID:
 
 ```
-plx-eval finish --skill adversarial-verification --host claude --host-model <your model ID> \
-  --repo <repo> --run-dir <tmp> --outcome <pass|fail|partial|aborted> \
-  --verification <pass|fail|not-run> --report-file <tmp>/report.md
+plx-run finish <run-id> --repo <repo> --outcome <pass|fail|partial|aborted> \
+  --verification <pass|fail|not-run> --host-model <your model ID> \
+  --report-file <tmp>/report.md
 ```
 
-It does nothing when trace capture is off. If it fails, say so in one line and continue.
-
-## Per-verifier brief
-Item to refute: <one claim, finding, or output>
-Its stated evidence: <what supports it>
-Your lens: <one distinct way it could be wrong>
-Try to prove this wrong. Return refuted (true/false), the concrete evidence, and your
-confidence. If you cannot decide, return refuted.
+It does nothing when trace capture is off. If it fails, say so in one line and continue. Then delete `<tmp>`.

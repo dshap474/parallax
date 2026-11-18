@@ -13,10 +13,15 @@ Both packages expose the same core capabilities with platform-native invocation 
 | Devin | `/plx:devin` | `$plx:devin` | One full-access Devin passthrough; SWE High by default; no generic effort flag |
 | Help | `/plx:help` | `$plx:help` | Load the Parallax skill map and research defaults into context |
 | Unknowns | `/plx:unknown-unknowns` | `$plx:unknown-unknowns` | Host-only blindspot and comprehension work |
-| Fanout | `/plx:fanout-and-synthesize` | `$plx:fanout-and-synthesize` | Host-led single-model subagent lanes (Haiku medium in Claude Code, Luna max in Codex; an optional first-argument model replaces it) by lens or shard, then one evidence-weighted synthesis |
-| Verify | `/plx:adversarial-verification` | `$plx:adversarial-verification` | Host-led verifier lanes try to refute claims; only survivors are kept |
-| Generate | `/plx:generate-and-filter` | `$plx:generate-and-filter` | Host-led idea generation, rubric filter, pairwise finalist judging, one recommendation |
-| Ultracode | `/plx:ultracode` | `$plx:ultracode` | The host picks a pattern (fanout, verify, generate/judge, multi, review, loop-until-dry) or writes a script; `plx-ultracode` runs it deterministically as multi-engine lanes with per-lane web, journaled and resumable |
+| Fanout | `/plx:fanout-and-synthesize` | `$plx:fanout-and-synthesize` | Single-model lanes (Haiku medium in Claude Code, Luna max in Codex; an optional first-argument model replaces it) by lens or shard, then one evidence-weighted synthesis by the host |
+| Verify | `/plx:adversarial-verification` | `$plx:adversarial-verification` | Verifier lanes on two models try to refute claims; the host keeps survivors |
+| Generate | `/plx:generate-and-filter` | `$plx:generate-and-filter` | Generator lanes, a host rubric filter, pairwise judge lanes on finalists, one recommendation |
+| Ultracode | `/plx:ultracode` | `$plx:ultracode` | The host picks a shipped workflow or writes its own script; `plx-run` runs it deterministically as multi-engine lanes with per-lane web, journaled and resumable |
+
+Every skill that launches models runs one shipped `plx-run` workflow: the passthroughs
+run `ask`, and Review, Simplify, Fanout, Verify, and Generate run `review`, `simplify`,
+`fanout`, `verify`, and `generate` then `judge`. The skill holds the host's judgment
+(scope, briefs, synthesis, fixes); the workflow holds lanes, defaults, and access.
 
 All skills are explicit-only so an expensive pipeline never starts merely because a
 prompt resembles its description. Codex uses `allow_implicit_invocation: false`; Claude
@@ -46,7 +51,7 @@ Safety, full-access, and Git rules are in [Architecture](ARCHITECTURE.md#runtime
 
 | Tool | Role |
 | --- | --- |
-| `plx-engine` | Headless engine wrapper (safety pinned) |
-| `plx-ultracode` | Deterministic multi-engine workflow runtime for `/plx:ultracode` |
-| `plx-eval` | Optional local SQLite trace capture (`PLX_TRACE_DB`): `finish`, `doctor` |
+| `plx-run` | The engine every skill runs on: shipped workflows (`run --name`), Ultracode scripts, `finish`, `show`, `stop`, `list` |
+| `plx-engine` | Internal one-lane headless wrapper that `plx-run` spawns (safety pinned); `--resolve <class>` prints a class's current model |
+| `plx-eval` | Optional local SQLite trace capture (`PLX_TRACE_DB`): `doctor` |
 | `plx-skill` | Print a pipeline skill or reference |

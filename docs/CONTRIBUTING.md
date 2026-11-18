@@ -16,10 +16,11 @@ package as a complete cache-safe unit.
 
 Skills carry their complete pipeline inline. Rubric text shared across runs stays in
 `prompts/` and is injected by bare rubric name. External engine execution belongs only
-in `plx-engine`. Do not add subagent orchestration to operational pipelines; the
-host-led `fanout-and-synthesize`, `adversarial-verification`, and
-`generate-and-filter` skills are the explicit exceptions. `ultracode` orchestrates
-engine lanes only, through `plx-ultracode`, which runs every lane via `plx-engine`. Optional
+in `plx-engine`, and every skill reaches it through `plx-run`: a skill runs a shipped
+workflow from `lib/plx_run/patterns/` (or, for `ultracode`, a host-written script) and
+never names `plx-engine` or starts subagents. Lane shape and model defaults live in the
+workflow; the skill keeps the host's judgment. Full host access (`mode="full"`) is
+available only to unmodified shipped workflows run by name. Optional
 trace capture belongs in `plx_engine/trace.py` (`plx-eval`, opt-in via `PLX_TRACE_DB`).
 Do not add plugin-root traversal, repo-local runtime state, hooks, telemetry services, or
 publishing behavior.
@@ -28,7 +29,7 @@ Codex skills use bare capability names (such as `review`) and `agents/openai.yam
 disabled. Claude skills use `/plx:*` namespaced commands and explicit-only frontmatter
 (`disable-model-invocation: true`, `user-invocable: true`). Equivalent capability does
 not mean identical prose: preserve host-native tools and review polarity.
-Each skill defines its own model defaults. Keep full host access to the paths
+Each shipped workflow defines its lanes' model defaults. Keep full host access to the paths
 listed in [Architecture](ARCHITECTURE.md#runtime-and-safety), and keep Codex's combined
 approvals-and-sandbox bypass and `--yolo` prohibited.
 

@@ -6,24 +6,21 @@ argument-hint: "<question, coding task, or plan request>"
 
 # $plx:claude
 
-Run the request through Claude only. Return its answer without redoing or
-reviewing the work. Do not launch other engines or subagents.
+Run the request through Claude only, with the `ask` workflow. Return its answer without
+redoing or reviewing the work. Do not launch other engines.
 
 Resolve `<plugin-root>` from this loaded `SKILL.md` path by removing
 `/skills/claude/SKILL.md`. Use its packaged helpers in `<plugin-root>/bin/`.
 
-## Launch settings
+## Settings
 
-- Defaults: `model=opus`, `effort=medium`. Use `high` or `xhigh` only when
-  concrete complexity or risk warrants it.
-- An explicit user model or effort replaces that setting's default, in natural wording
-  (`ask opus at max for <task>`). Ignore model names that are only task content.
-  Do not normalize or silently replace an explicit value; if Claude rejects it, surface
-  the error.
+- Defaults: `opus` at `medium` effort. Use `high` or `xhigh` only when concrete
+  complexity or risk warrants it.
+- An explicit user model or effort replaces that default, in natural wording
+  (`ask opus at max for <task>`). Ignore model names that are only task content. Pass
+  explicit values unchanged; if Claude rejects one, surface the error.
 
-Always pass both values as `--model <model> --effort <effort>`.
-
-## Execute
+## Brief
 
 Note `git status` first so you can attribute changes afterwards. In a fresh temp
 directory `<tmp>`, write `<tmp>/prompt.md` with the task, preserving the user's
@@ -34,35 +31,35 @@ analysis and proposed solution out of the brief.
 
 Claude gets full host filesystem and network access, including SSH configuration and
 keys. The user's request still determines whether it may edit files or change a remote
-system. Run it in the background for long calls:
+system; for questions, plans, and reviews, the brief says not to edit files.
+
+## Run
 
 ```
-<plugin-root>/bin/plx-engine --engine claude --mode rw --claude-passthrough-full-access \
-  --repo <repo> --prompt-file <tmp>/prompt.md \
-  --model <model> --effort <effort> --stdout
+<plugin-root>/bin/plx-run run --host codex --repo <repo> --skill claude --name ask \
+  --args '{"engine": "claude", "model": "<model>", "effort": "<effort>"}' \
+  --text prompt=<tmp>/prompt.md
 ```
 
-If the parent host blocks network or keychain access, request host approval for the
-wrapper call.
-
-On failure, surface the diagnostic; exit 3 means the user must authenticate the CLI.
+Run it as one shell call with narrowly scoped host approval, because the lane needs engine logins and network, and Claude lanes cannot read their keychain login from inside the Codex sandbox; the engine keeps its own sandbox. Run long tasks in the background and wait on the call itself, not on its files. The output prints the run ID, one line per lane (`✗ … → null (reason)` marks a failed lane; "not signed in" means the user must log in to that CLI), and ends with `--- result ---` and the workflow's result.
 
 ## Finish
 
-On success, emit the engine's final output verbatim. If it changed files, append diff
-statistics for this run only, not pre-existing edits. Record the run (Trace), then delete `<tmp>`.
+On success, emit the result verbatim. If files changed, append diff statistics for this
+run only, not pre-existing edits. On failure, surface the diagnostic and stop; do not
+perform the task yourself or switch engines.
 
-## Trace
+## Record
 
-Before deleting `<tmp>`, save your final report as `<tmp>/report.md` and record the run:
+Save your final report as `<tmp>/report.md` and record it against the run ID:
 
 ```
-<plugin-root>/bin/plx-eval finish --skill claude --host codex --host-model <your model ID> \
-  --repo <repo> --run-dir <tmp> --outcome <pass|fail|partial|aborted> \
-  --verification <pass|fail|not-run> --report-file <tmp>/report.md
+<plugin-root>/bin/plx-run finish <run-id> --repo <repo> --outcome <pass|fail|partial|aborted> \
+  --verification <pass|fail|not-run> --host-model <your model ID> \
+  --report-file <tmp>/report.md
 ```
 
-It does nothing when trace capture is off. If it fails, say so in one line and continue.
+It does nothing when trace capture is off. If it fails, say so in one line and continue. Then delete `<tmp>`.
 
 Request:
 

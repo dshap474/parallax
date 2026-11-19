@@ -42,7 +42,7 @@ plx-run run --host claude --repo <repo> --skill codex --name ask \
   --text prompt=<tmp>/prompt.md
 ```
 
-Run it as one Bash call with the Bash sandbox disabled (`dangerouslyDisableSandbox: true`), because the lane needs engine logins and network; the engine keeps its own sandbox. Run long tasks in the background (`run_in_background: true`) and wait for the exit notification; never poll or sleep. The output prints the run ID, one line per lane (`✗ … → null (reason)` marks a failed lane; "not signed in" means the user must log in to that CLI), and ends with `--- result ---` and the workflow's result.
+Run it as one Bash call with the Bash sandbox disabled (`dangerouslyDisableSandbox: true`), because the lane needs engine logins and network. Run long tasks in the background (`run_in_background: true`) and wait for the exit notification; never poll or sleep. The output prints the run ID, one line per lane (`✗ … → null (reason)` marks a failed lane; "not signed in" means the user must log in to that CLI), and ends with `--- result ---` and the workflow's result. A result over 20,000 characters is cut there; read the full `result` from the `result.json` the output names.
 
 ## Finish
 

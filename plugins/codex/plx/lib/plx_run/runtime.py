@@ -338,7 +338,7 @@ class Run:
                 self.unavailable.add(spec.engine)
             self.say(f"warn: {spec.engine} not signed in; further {spec.engine} lanes return null")
             raise LaneFailed("auth", f"{spec.engine} not signed in")
-        raise LaneFailed("exit", f"plx-engine exit {rc}, log {path}.log")
+        raise LaneFailed("exit", f"plx-engine exit {rc}: {tail(path + '.err')} (log {path}.log)")
 
     def structured(self, aid, text, schema, spec):
         value, errors = extract(text, schema)

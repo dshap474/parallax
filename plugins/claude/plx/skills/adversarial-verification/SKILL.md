@@ -42,7 +42,7 @@ plx-run run --host claude --repo <repo> --skill adversarial-verification --name 
   --args @<tmp>/args.json
 ```
 
-Launch it as one background Bash call (`run_in_background: true`) with the Bash sandbox disabled (`dangerouslyDisableSandbox: true`), because lanes need engine logins and network; each engine keeps its own sandbox. Wait for the exit notification; never poll or sleep. The output prints the run ID, one line per lane (`✗ … → null (reason)` marks a failed lane; "not signed in" means the user must log in to that CLI), and ends with `--- result ---` and the workflow's result. The result lists each item with `survived` (a majority failed to
+Launch it as one background Bash call (`run_in_background: true`) with the Bash sandbox disabled (`dangerouslyDisableSandbox: true`), because lanes need engine logins and network; each engine keeps its own sandbox. Wait for the exit notification; never poll or sleep. The output prints the run ID, one line per lane (`✗ … → null (reason)` marks a failed lane; "not signed in" means the user must log in to that CLI), and ends with `--- result ---` and the workflow's result. A result over 20,000 characters is cut there; read the full `result` from the `result.json` the output names. The result lists each item with `survived` (a majority failed to
 refute it) and every verifier's verdict, evidence, and confidence. Null verifiers count
 against survival.
 

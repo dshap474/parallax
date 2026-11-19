@@ -41,7 +41,7 @@ plx-run run --host claude --repo <repo> --skill simplify --name simplify \
   --args '{}' --text brief=<tmp>/brief.md
 ```
 
-Launch it as one background Bash call (`run_in_background: true`) with the Bash sandbox disabled (`dangerouslyDisableSandbox: true`), because lanes need engine logins and network; each engine keeps its own sandbox. Wait for the exit notification; never poll or sleep. The output prints the run ID, one line per lane (`✗ … → null (reason)` marks a failed lane; "not signed in" means the user must log in to that CLI), and ends with `--- result ---` and the workflow's result. The result maps each rubric to its findings (`file`, `line`, a
+Launch it as one background Bash call (`run_in_background: true`) with the Bash sandbox disabled (`dangerouslyDisableSandbox: true`), because lanes need engine logins and network; each engine keeps its own sandbox. Wait for the exit notification; never poll or sleep. The output prints the run ID, one line per lane (`✗ … → null (reason)` marks a failed lane; "not signed in" means the user must log in to that CLI), and ends with `--- result ---` and the workflow's result. A result over 20,000 characters is cut there; read the full `result` from the `result.json` the output names. The result maps each rubric to its findings (`file`, `line`, a
 one-line `summary`, and the concrete cost), or null if the lane failed.
 
 ## Phase 2 — Apply the fixes

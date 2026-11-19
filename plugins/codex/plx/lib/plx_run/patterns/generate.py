@@ -8,7 +8,9 @@ if host == "codex":
 IDEAS = {"type": "object", "required": ["ideas"], "properties": {"ideas": {"type": "array", "items": {
     "type": "object", "required": ["title", "description"],
     "properties": {"title": {"type": "string"}, "description": {"type": "string"}}}}}}
-angles, mix, per = args["angles"], args.get("models") or MIX, args.get("per_lane", 5)
+# Caller-named lanes choose only engine, model and effort.
+mix = [{k: m[k] for k in ("engine", "model", "effort") if k in m} for m in args["models"]] if args.get("models") else MIX
+angles, per = args["angles"], args.get("per_lane", 5)
 if len(angles) < 2:
     raise ValueError("generate takes at least 2 angles")
 

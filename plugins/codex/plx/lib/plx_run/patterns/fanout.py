@@ -7,7 +7,9 @@ DEFAULT = {"claude": {"model": "haiku", "effort": "medium"},
 lenses = args["lenses"]
 if not 2 <= len(lenses) <= 8:
     raise ValueError("fanout takes 2-8 lenses")
-lane = {"model": args.get("model") or DEFAULT["model"], "effort": args.get("effort") or DEFAULT["effort"]}
+# A user-named model keeps its own engine's default effort unless an effort is named too.
+lane = {"model": args.get("model") or DEFAULT["model"],
+        "effort": args.get("effort") or (None if args.get("model") else DEFAULT["effort"])}
 
 
 def run(lens, i):

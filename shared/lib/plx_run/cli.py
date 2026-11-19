@@ -11,6 +11,7 @@ USAGE:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
 import os
@@ -187,8 +188,13 @@ def cmd_run(opts):
     cache = {}
     if opts.resume:
         cache, old = resume_cache(home, opts.resume, opts.rerun_interrupted_rw)
-        if opts.args is None and not opts.text:
-            args = old.get("args")  # resume replays the same inputs unless told otherwise
+        if opts.args is None:  # resume replays the same inputs unless told otherwise
+            args = with_texts(dict(old.get("args") or {}) if opts.text else old.get("args"),
+                              opts.text)
+            try:
+                record = override(meta["name"], args) if opts.name else record
+            except WorkflowError as exc:
+                return fail(str(exc))
 
     run_id = "wf_" + secrets.token_hex(5)
     run_dir = os.path.join(home, run_id)
@@ -199,12 +205,13 @@ def cmd_run(opts):
             handle.write(source)
         meta, code = load(source, path_saved)
         path = path_saved
-    skill = opts.skill or ("ultracode" if not opts.name else meta["name"])
+    skill = opts.skill or (old.get("skill") if opts.resume else None) or (
+        meta["name"] if opts.name else "ultracode")
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}", skill):
         return fail("--skill must be lowercase letters, digits or dashes")
     prune(home, keep=KEEP_RUNS)
     run = Run(run_dir, repo, opts.host, args, parse_budget(opts.budget), cache, opts.concurrency,
-              skill=skill, trusted=shipped(meta["name"], source))
+              skill=skill, trusted=meta["name"] == "ask" and shipped("ask", source))
     if record:
         run.overrides.append(record)
         run.event("override", **record)
@@ -261,7 +268,7 @@ def cmd_run(opts):
         text = result if isinstance(result, str) else json.dumps(
             result, indent=2, ensure_ascii=False, default=str)
         print("--- result ---\n" + (text if len(text) <= 20000 else
-                                     text[:20000] + "\n… truncated; full result in result.json"))
+                                     text[:20000] + f"\n… truncated; read `result` in {run_dir}/result.json"))
     return rc
 
 
@@ -321,7 +328,7 @@ def cmd_finish(opts):
 
 
 def shipped(name, source):
-    """Only an unmodified shipped workflow may launch full-access lanes."""
+    """True when `source` is the unmodified shipped workflow `name`."""
     try:
         with open(os.path.join(PATTERNS, name + ".py"), encoding="utf-8") as handle:
             return handle.read() == source
@@ -333,8 +340,12 @@ def prune(home, keep):
     """Keep the newest `keep` finished runs (and their saved scripts) for this repo."""
     if not os.path.isdir(home):
         return
-    runs = sorted((d for d in os.listdir(home) if RUN_ID.fullmatch(d)),
-                  key=lambda d: os.path.getmtime(os.path.join(home, d)), reverse=True)
+    def mtime(run_id):
+        try:
+            return os.path.getmtime(os.path.join(home, run_id))
+        except OSError:  # a concurrent start already pruned it
+            return 0
+    runs = sorted((d for d in os.listdir(home) if RUN_ID.fullmatch(d)), key=mtime, reverse=True)
     for run_id in runs[keep:]:
         run_dir = os.path.join(home, run_id)
         state = document(os.path.join(run_dir, "run.json"))
@@ -344,7 +355,8 @@ def prune(home, keep):
         scripts = os.path.join(home, "scripts")
         for name in (os.listdir(scripts) if os.path.isdir(scripts) else []):
             if name.endswith(f"-{run_id}.py"):
-                os.remove(os.path.join(scripts, name))
+                with contextlib.suppress(OSError):
+                    os.remove(os.path.join(scripts, name))
 
 
 def cmd_check(opts):

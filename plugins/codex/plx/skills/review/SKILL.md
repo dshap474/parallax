@@ -56,7 +56,7 @@ Overrides go in `--args` with the user's words as `"reason"`: two named models a
 `"models": [{"model": "<model>", "effort": "<effort>"}, ...]`, any other explicit
 choice as `"engine"`, `"model"`, or `"effort"`.
 
-Launch it as one background shell call with narrowly scoped host approval, because lanes need engine logins and network, and Claude lanes cannot read their keychain login from inside the Codex sandbox; each engine keeps its own sandbox. Wait on the call itself, not on its files. The output prints the run ID, one line per lane (`✗ … → null (reason)` marks a failed lane; "not signed in" means the user must log in to that CLI), and ends with `--- result ---` and the workflow's result. The result maps each lane (`correctness-1`, `correctness-2`,
+Launch it as one background shell call with narrowly scoped host approval, because lanes need engine logins and network, and Claude lanes cannot read their keychain login from inside the Codex sandbox; each engine keeps its own sandbox. Wait on the call itself, not on its files. The output prints the run ID, one line per lane (`✗ … → null (reason)` marks a failed lane; "not signed in" means the user must log in to that CLI), and ends with `--- result ---` and the workflow's result. A result over 20,000 characters is cut there; read the full `result` from the `result.json` the output names. The result maps each lane (`correctness-1`, `correctness-2`,
 `security`) to its findings, or null if it failed. Proceed with the lanes that returned
 and disclose any that failed; a missing correctness lane makes the round partial and
 leaves the remaining lane's findings uncorroborated.

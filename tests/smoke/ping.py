@@ -104,7 +104,7 @@ def ping_skill(skill, out):
     task, mode, expect = SKILLS[skill]
     repo = make_repo(skill)
     env = dict(os.environ, PATH=f"{PLUGIN}/bin:{os.environ['PATH']}",
-               CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS="0")
+               CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS="0", PLX_RUN_HOME=str(out / "runs"))
     proc = subprocess.Popen(
         ["claude", "-p", f"/plx:{skill} {task}".strip(), "--plugin-dir", str(PLUGIN),
          "--permission-mode", "bypassPermissions", "--output-format", "stream-json", "--verbose"],

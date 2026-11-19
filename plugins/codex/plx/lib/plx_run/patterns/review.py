@@ -21,7 +21,8 @@ def lane_for(default):
 
 
 if args.get("models"):
-    pair = [dict({"effort": args["effort"]} if args.get("effort") else {}, **m) for m in args["models"]]
+    pair = [dict({"effort": args["effort"]} if args.get("effort") else {},
+                 **{k: m[k] for k in ("engine", "model", "effort") if k in m}) for m in args["models"]]
 else:
     pair = [lane_for(d) for d in PAIR]
 brief = args["brief"] if args["brief"].startswith("## Review brief") else "## Review brief\n" + args["brief"]

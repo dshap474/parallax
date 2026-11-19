@@ -9,7 +9,8 @@ VERDICT = {"type": "object", "required": ["refuted", "evidence"], "properties": 
     "refuted": {"type": "boolean"}, "evidence": {"type": "string"},
     "confidence": {"type": "string", "enum": ["low", "medium", "high"]}}}
 lenses = args.get("lenses") or ["correctness", "evidence and sources"]
-mix = args.get("models") or MIX
+# Caller-named lanes choose only engine, model and effort.
+mix = [{k: m[k] for k in ("engine", "model", "effort") if k in m} for m in args["models"]] if args.get("models") else MIX
 votes = max(2, args.get("votes", 2))
 
 

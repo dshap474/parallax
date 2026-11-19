@@ -22,8 +22,9 @@ Every lane runs on one model. Do not mix models.
 
 - **Default:** `luna` at max effort.
 - **First argument:** if the first word names a model, every lane uses it instead and
-  the rest is the task (`$plx:fanout-and-synthesize terra <task>`). Pass it as
-  `"model"` with `"reason": "user-named"`. A class such as `haiku`, `sonnet`, `opus`,
+  the rest is the task (`$plx:fanout-and-synthesize terra <task>`). Pass a user-named
+  `"model"` or `"effort"` with `"reason": "user-named"`; a named model keeps its own
+  engine's default effort unless an effort is named too. A class such as `haiku`, `sonnet`, `opus`,
   `luna`, `sol`, `neon`, or `grok` resolves to the newest model in that family; a full
   model ID passes through unchanged.
 - Effort stays at the default unless the user names one. If the model is unavailable,
@@ -49,7 +50,7 @@ with `{"lenses": ["<one distinct lens, or the exact shard>", ...]}` plus any `mo
   --args @<tmp>/args.json --text task=<tmp>/task.md
 ```
 
-Launch it as one background shell call with narrowly scoped host approval, because lanes need engine logins and network, and Claude lanes cannot read their keychain login from inside the Codex sandbox; each engine keeps its own sandbox. Wait on the call itself, not on its files. The output prints the run ID, one line per lane (`✗ … → null (reason)` marks a failed lane; "not signed in" means the user must log in to that CLI), and ends with `--- result ---` and the workflow's result. The result lists each lane's lens and answer, and the lenses that
+Launch it as one background shell call with narrowly scoped host approval, because lanes need engine logins and network, and Claude lanes cannot read their keychain login from inside the Codex sandbox; each engine keeps its own sandbox. Wait on the call itself, not on its files. The output prints the run ID, one line per lane (`✗ … → null (reason)` marks a failed lane; "not signed in" means the user must log in to that CLI), and ends with `--- result ---` and the workflow's result. A result over 20,000 characters is cut there; read the full `result` from the `result.json` the output names. The result lists each lane's lens and answer, and the lenses that
 failed.
 
 ## Invariants
@@ -58,8 +59,9 @@ failed.
 - Weight conclusions by evidence, not vote count; verify critical claims directly.
 
 ## Stop rules
-If a lane fails or returns nothing useful, rerun it once with a sharpened lens or
-proceed without it and say so.
+If a lane fails or returns nothing useful, sharpen its lens in `<tmp>/args.json` and rerun
+the same command once with `--resume <run-id>`: the other lanes replay from the journal.
+Otherwise proceed without it and say so.
 
 ## Record
 

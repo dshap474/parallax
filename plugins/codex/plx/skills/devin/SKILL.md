@@ -45,13 +45,13 @@ external mutations.
   --args '{"engine": "devin", "model": "<model>"}' --text prompt=<tmp>/prompt.md
 ```
 
-Run it as one shell call with narrowly scoped host approval, because the lane needs engine logins and network, and Claude lanes cannot read their keychain login from inside the Codex sandbox; the engine keeps its own sandbox. Run long tasks in the background and wait on the call itself, not on its files. The output prints the run ID, one line per lane (`✗ … → null (reason)` marks a failed lane; "not signed in" means the user must log in to that CLI), and ends with `--- result ---` and the workflow's result.
+Run it as one shell call with narrowly scoped host approval, because the lane needs engine logins and network, and Claude lanes cannot read their keychain login from inside the Codex sandbox. Run long tasks in the background and wait on the call itself, not on its files. The output prints the run ID, one line per lane (`✗ … → null (reason)` marks a failed lane; "not signed in" means the user must log in to that CLI), and ends with `--- result ---` and the workflow's result. A result over 20,000 characters is cut there; read the full `result` from the `result.json` the output names.
 
 ## Recovery
 
 Only a `transient` lane failure (Devin exit 4) allows automatic recovery: at most two
 new runs after the first. Before each, follow [the recovery procedure](references/recovery.md)
-and append its continuation note to `<tmp>/prompt.md`. A failed reconciliation command
+and append its continuation note to `<tmp>/prompt.md`. Record the last run. A failed reconciliation command
 stops recovery. If a side effect is ambiguous or replay could duplicate an action, stop
 and report what needs reconciliation.
 

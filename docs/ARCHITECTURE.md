@@ -102,14 +102,15 @@ sandbox enforces.
 
 No skill pushes,
 opens a pull request, merges, tags, releases, deploys, or publishes without separate
-authority. Runtime briefs, logs, and outputs live in `plx-`-prefixed temp directories
-removed by the engine's confined, non-recursive cleanup. Parallax adds no hooks, telemetry,
-MCP, or target-repo `.parallax/` state. The one persistent exception is the run home,
-`~/.local/state/parallax/runs/<repo>-<hash>/`, which holds each run's script, journal,
-and lane outputs so runs can resume; `plx-run` keeps the newest 50 runs per repo and
-refuses a home inside the repository. Full-access lanes (`mode="full"`) run only from
-unmodified shipped workflows launched by name, so a host-written script can never reach
-them.
+authority. A skill's own briefs and reports live in a `plx-`-prefixed temp directory it
+deletes when done. Parallax adds no hooks, telemetry, MCP, or target-repo `.parallax/`
+state. The one persistent exception is the run home,
+`~/.local/state/parallax/runs/<repo>-<hash>/`, which holds each run's script, arguments
+(including briefs), journal, and lane briefs, logs, and outputs so runs can resume;
+`plx-run` keeps the newest 50 runs per repo and refuses a home inside the repository.
+Full-access lanes (`mode="full"`) run only from the unmodified shipped `ask` workflow,
+and other shipped workflows accept only engine, model, and effort from caller-named
+lanes, so neither a host-written script nor workflow arguments can reach full access.
 
 ### Optional trace capture
 

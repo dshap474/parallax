@@ -23,8 +23,9 @@ Every lane runs on one model. Do not mix models.
 
 - **Default:** `haiku` at medium effort.
 - **First argument:** if the first word names a model, every lane uses it instead and
-  the rest is the task (`/plx:fanout-and-synthesize sonnet <task>`). Pass it as
-  `"model"` with `"reason": "user-named"`. A class such as `haiku`, `sonnet`, `opus`,
+  the rest is the task (`/plx:fanout-and-synthesize sonnet <task>`). Pass a user-named
+  `"model"` or `"effort"` with `"reason": "user-named"`; a named model keeps its own
+  engine's default effort unless an effort is named too. A class such as `haiku`, `sonnet`, `opus`,
   `luna`, `sol`, `neon`, or `grok` resolves to the newest model in that family; a full
   model ID passes through unchanged.
 - Effort stays at the default unless the user names one. If the model is unavailable,
@@ -50,7 +51,7 @@ plx-run run --host claude --repo <repo> --skill fanout-and-synthesize --name fan
   --args @<tmp>/args.json --text task=<tmp>/task.md
 ```
 
-Launch it as one background Bash call (`run_in_background: true`) with the Bash sandbox disabled (`dangerouslyDisableSandbox: true`), because lanes need engine logins and network; each engine keeps its own sandbox. Wait for the exit notification; never poll or sleep. The output prints the run ID, one line per lane (`✗ … → null (reason)` marks a failed lane; "not signed in" means the user must log in to that CLI), and ends with `--- result ---` and the workflow's result. The result lists each lane's lens and answer, and the lenses that
+Launch it as one background Bash call (`run_in_background: true`) with the Bash sandbox disabled (`dangerouslyDisableSandbox: true`), because lanes need engine logins and network; each engine keeps its own sandbox. Wait for the exit notification; never poll or sleep. The output prints the run ID, one line per lane (`✗ … → null (reason)` marks a failed lane; "not signed in" means the user must log in to that CLI), and ends with `--- result ---` and the workflow's result. A result over 20,000 characters is cut there; read the full `result` from the `result.json` the output names. The result lists each lane's lens and answer, and the lenses that
 failed.
 
 ## Invariants
@@ -59,8 +60,9 @@ failed.
 - Weight conclusions by evidence, not vote count; verify critical claims directly.
 
 ## Stop rules
-If a lane fails or returns nothing useful, rerun it once with a sharpened lens or
-proceed without it and say so.
+If a lane fails or returns nothing useful, sharpen its lens in `<tmp>/args.json` and rerun
+the same command once with `--resume <run-id>`: the other lanes replay from the journal.
+Otherwise proceed without it and say so.
 
 ## Record
 

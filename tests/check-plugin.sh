@@ -185,7 +185,7 @@ for package_host in "$PLX_CLAUDE:Codex:sol:/plx:codex" "$PLX_CODEX:Claude:opus:\
   grep -Fq "\`$passthrough\`" "$skill" || review_contract_ok=0
 done
 if [ "$review_contract_ok" -eq 1 ]; then
-  _pass "standalone review runs correctness on both models plus security, with explicit read-only launch settings"
+  _pass "standalone review runs correctness on both models plus security through the review workflow"
 else
   _fail "standalone review launch contract drift"
 fi

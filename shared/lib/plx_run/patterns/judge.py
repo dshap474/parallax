@@ -7,7 +7,9 @@ if host == "codex":
     MIX = MIX[::-1]
 CALL = {"type": "object", "required": ["winner", "reasons"], "properties": {
     "winner": {"type": "string", "enum": ["A", "B"]}, "reasons": {"type": "string"}}}
-finalists, mix = args["finalists"], args.get("models") or MIX
+# Caller-named lanes choose only engine, model and effort.
+mix = [{k: m[k] for k in ("engine", "model", "effort") if k in m} for m in args["models"]] if args.get("models") else MIX
+finalists = args["finalists"]
 if len(finalists) < 2:
     raise ValueError("judge takes at least 2 finalists")
 pairs = [(a, b) for a in range(len(finalists)) for b in range(a + 1, len(finalists))]

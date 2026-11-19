@@ -20,7 +20,7 @@ in `plx-engine`, and every skill reaches it through `plx-run`: a skill runs a sh
 workflow from `lib/plx_run/patterns/` (or, for `ultracode`, a host-written script) and
 never names `plx-engine` or starts subagents. Lane shape and model defaults live in the
 workflow; the skill keeps the host's judgment. Full host access (`mode="full"`) is
-available only to unmodified shipped workflows run by name. Optional
+available only to the unmodified shipped `ask` workflow. Optional
 trace capture belongs in `plx_engine/trace.py` (`plx-eval`, opt-in via `PLX_TRACE_DB`).
 Do not add plugin-root traversal, repo-local runtime state, hooks, telemetry services, or
 publishing behavior.

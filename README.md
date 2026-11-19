@@ -79,7 +79,7 @@ See [Architecture](docs/ARCHITECTURE.md), [Commands](docs/COMMANDS.md),
 
 ## Status
 
-v0.5.49
+v0.5.50
 
 ## License
 

@@ -239,6 +239,11 @@ fi
 # --------------------------------------------------------------------------- #
 
 _head "Shared runtime copies"
+if python3 -B "$PLX_ROOT/scripts/gen-skills.py" --check >/dev/null; then
+  _pass "lane skills match their shared/skills templates on both hosts"
+else
+  _fail "lane skill drift: edit shared/skills/ and run scripts/gen-skills.py"
+fi
 if "$PLX_ROOT/scripts/sync-shared.sh" --check >/dev/null; then
   _pass "shared bin/lib/prompts/license copies are current"
 else

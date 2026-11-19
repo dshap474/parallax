@@ -9,7 +9,10 @@ package as a complete cache-safe unit.
   `plx_engine` package).
 - Edit shared lane judgment in `shared/prompts/`.
 - Run `scripts/sync-shared.sh` after either change; never hand-edit generated copies.
-- Edit host-native skills and configs under `plugins/claude/plx/` or
+- Edit lane-launching skills (passthroughs, review, simplify, fanout, verify,
+  generate) in `shared/skills/<skill>.md`, then run `scripts/gen-skills.py`; it renders
+  both plugins' `SKILL.md` bodies with host values and keeps each plugin's frontmatter.
+  Edit the remaining host-native skills and configs under `plugins/claude/plx/` or
   `plugins/codex/plx/`.
 - Keep the Claude marketplace in `.claude-plugin/marketplace.json` and the Codex
   marketplace in `.agents/plugins/marketplace.json`.

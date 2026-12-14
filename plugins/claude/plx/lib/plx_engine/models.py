@@ -74,12 +74,13 @@ def resolve(engine: str, model: str) -> str:
     except subprocess.TimeoutExpired:
         raise Unresolved(f"`{' '.join(argv)}` timed out while resolving model class {model!r}")
     text = result.stdout.decode("utf-8", "replace")
-    if AUTH.search(text) and result.returncode != 0:
-        raise Unresolved(f"`{' '.join(argv)}` needs sign-in to resolve model class {model!r}",
-                         auth=True)
     regex = re.compile(pattern(model))
     found = [(version(m.group(1)), m.group(0))
              for m in (regex.fullmatch(i) for i in listed(engine, text)) if m]
+    # Signed out, some CLIs exit nonzero and grok exits 0 with a list that has no models.
+    if AUTH.search(text) and (result.returncode != 0 or not found):
+        raise Unresolved(f"`{' '.join(argv)}` needs sign-in to resolve model class {model!r}",
+                         auth=True)
     if not found:
         raise Unresolved(f"no {model!r} model in `{' '.join(argv)}`; pass an exact model ID")
     return max(found)[1]

@@ -48,10 +48,10 @@ BOUNDARY_INTRO = (
     "changing a path, read the listed guidance that governs it. Root files apply repo-wide; "
     "nested files and rule files apply only to their subtree or declared paths.")
 
-# Genuine "not signed in" prints the OAuth sign-in prompt to stderr. This is the
-# real login signal — NOT the AuthorizationRequired worker noise, which also
-# appears on success.
-AUTH_PATTERN = "Open this URL to sign in|Signing in with Grok"
+# Genuine "not signed in" prints this error, or the OAuth sign-in prompt, to stderr.
+# These are the real login signals — NOT the AuthorizationRequired worker noise, which
+# also appears on success.
+AUTH_PATTERN = r"Error: Not signed in\.|Open this URL to sign in|Signing in with Grok"
 SANDBOX_PATTERN = (
     "(seatbelt.*(fail|denied|operation not permitted)|(fail|denied|operation not permitted)"
     ".*seatbelt|sandbox(_init| initialization| setup).*(fail|denied|operation not permitted)"

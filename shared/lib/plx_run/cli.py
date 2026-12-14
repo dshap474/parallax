@@ -432,7 +432,7 @@ def parser():
                                   description="Deterministic multi-engine workflows (the Parallax engine)")
     sub = top.add_subparsers(dest="cmd", required=True)
     run = sub.add_parser("run", help="run a script (stdin, --script-path or --name)")
-    run.add_argument("--host", choices=["claude", "codex"], required=True)
+    run.add_argument("--host", choices=["claude", "codex", "antigravity"], required=True)
     run.add_argument("--repo")
     run.add_argument("--script-path")
     run.add_argument("--name", help="a shipped workflow from plx-run list")

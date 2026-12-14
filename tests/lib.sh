@@ -7,12 +7,14 @@
 PLX_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PLX_CLAUDE="$PLX_ROOT/plugins/claude/plx"
 PLX_CODEX="$PLX_ROOT/plugins/codex/plx"
+PLX_ANTIGRAVITY="$PLX_ROOT/plugins/antigravity/plx"
 case "${PLX_PACKAGE:-claude}" in
   claude) PLUGIN_ROOT="$PLX_CLAUDE" ;;
   codex) PLUGIN_ROOT="$PLX_CODEX" ;;
-  *) echo "PLX_PACKAGE must be claude or codex" >&2; return 2 ;;
+  antigravity) PLUGIN_ROOT="$PLX_ANTIGRAVITY" ;;
+  *) echo "PLX_PACKAGE must be claude, codex, or antigravity" >&2; return 2 ;;
 esac
-export PLX_ROOT PLX_CLAUDE PLX_CODEX PLUGIN_ROOT
+export PLX_ROOT PLX_CLAUDE PLX_CODEX PLX_ANTIGRAVITY PLUGIN_ROOT
 
 PASS=0
 FAIL=0

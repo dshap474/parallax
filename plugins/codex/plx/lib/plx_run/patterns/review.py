@@ -6,7 +6,7 @@ meta = {"name": "review", "description": "Correctness on two models for corrobor
 # override applies to every default lane.
 SOL = {"engine": "codex", "model": "sol", "effort": "medium"}
 OPUS = {"engine": "claude", "model": "opus", "effort": "medium"}
-PAIR = {"claude": [SOL, OPUS], "codex": [OPUS, SOL]}[host]
+PAIR = {"claude": [SOL, OPUS], "codex": [OPUS, SOL], "antigravity": [SOL, OPUS]}[host]
 
 
 def lane_for(default):

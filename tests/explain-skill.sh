@@ -11,8 +11,8 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 HOST="${1:-}"
 SKILL_NAME="${2:-}"
 case "$HOST" in
-  claude|codex) ;;
-  *) echo "usage: tests/explain-skill.sh <claude|codex> [skill-name]" >&2; exit 2 ;;
+  claude|codex|antigravity) ;;
+  *) echo "usage: tests/explain-skill.sh <claude|codex|antigravity> [skill-name]" >&2; exit 2 ;;
 esac
 PACKAGE="$ROOT/plugins/$HOST/plx"
 

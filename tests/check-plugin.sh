@@ -13,7 +13,8 @@ for file in \
   .claude-plugin/marketplace.json \
   .agents/plugins/marketplace.json \
   plugins/claude/plx/.claude-plugin/plugin.json \
-  plugins/codex/plx/.codex-plugin/plugin.json; do
+  plugins/codex/plx/.codex-plugin/plugin.json \
+  plugins/antigravity/plx/plugin.json; do
   if python3 -m json.tool "$PLX_ROOT/$file" >/dev/null 2>&1; then
     _pass "$file"
   else
@@ -27,8 +28,10 @@ version_of() {
 
 claude_version="$(version_of "$PLX_CLAUDE/.claude-plugin/plugin.json")"
 codex_version="$(version_of "$PLX_CODEX/.codex-plugin/plugin.json")"
+antigravity_version="$(version_of "$PLX_ANTIGRAVITY/plugin.json")"
 market_version="$(version_of "$PLX_ROOT/.claude-plugin/marketplace.json")"
-if [ "$claude_version" = "0.5.51" ] && [ "$claude_version" = "$codex_version" ] &&
+if [ "$claude_version" = "0.5.52" ] && [ "$claude_version" = "$codex_version" ] &&
+   [ "$claude_version" = "$antigravity_version" ] &&
    [ "$claude_version" = "$market_version" ] &&
    grep -qx "v$claude_version" "$PLX_ROOT/README.md" &&
    grep -qx "Status: v$claude_version" "$PLX_ROOT/docs/SPEC.md"; then
@@ -44,8 +47,10 @@ fi
 _head "Thirteen host-native skills per package"
 claude_count="$(find "$PLX_CLAUDE/skills" -mindepth 2 -maxdepth 2 -name SKILL.md | wc -l | tr -d ' ')"
 codex_count="$(find "$PLX_CODEX/skills" -mindepth 2 -maxdepth 2 -name SKILL.md | wc -l | tr -d ' ')"
+antigravity_count="$(find "$PLX_ANTIGRAVITY/skills" -mindepth 2 -maxdepth 2 -name SKILL.md | wc -l | tr -d ' ')"
 [ "$claude_count" = 13 ] && _pass "Claude skills: 13" || _fail "Claude skills: $claude_count"
 [ "$codex_count" = 13 ] && _pass "Codex skills: 13" || _fail "Codex skills: $codex_count"
+[ "$antigravity_count" = 13 ] && _pass "Antigravity skills: 13" || _fail "Antigravity skills: $antigravity_count"
 
 for skill in "$PLX_CLAUDE"/skills/*/SKILL.md; do
   name="$(basename "$(dirname "$skill")")"
@@ -104,9 +109,22 @@ for skill in "$PLX_CODEX"/skills/*/SKILL.md; do
   fi
 done
 
+for skill in "$PLX_ANTIGRAVITY"/skills/*/SKILL.md; do
+  name="$(basename "$(dirname "$skill")")"
+  declared_name="$(sed -n 's/^name:[[:space:]]*//p' "$skill" | head -1)"
+  if [ "$declared_name" = "$name" ]; then
+    _pass "Antigravity $name invocation: \$plx:$name"
+  else
+    _fail "Antigravity $name repeats or changes the plugin namespace: $declared_name"
+  fi
+done
+
 if [ -f "$PLX_CLAUDE/skills/codex/SKILL.md" ] &&
    [ -f "$PLX_CODEX/skills/claude/SKILL.md" ] &&
-   [ ! -e "$PLX_CODEX/skills/codex" ]; then
+   [ ! -e "$PLX_CODEX/skills/codex" ] &&
+   [ -f "$PLX_ANTIGRAVITY/skills/codex/SKILL.md" ] &&
+   [ -f "$PLX_ANTIGRAVITY/skills/claude/SKILL.md" ] &&
+   [ ! -e "$PLX_ANTIGRAVITY/skills/gemini" ]; then
   _pass "opposite-host passthroughs are platform-correct"
 else
   _fail "opposite-host passthrough contract is wrong"
@@ -115,9 +133,10 @@ fi
 passthrough_ok=1
 for spec in \
   "$PLX_CLAUDE/skills/codex:codex:sol" "$PLX_CODEX/skills/claude:claude:opus" \
-  "$PLX_CLAUDE/skills/grok:grok:grok" "$PLX_CODEX/skills/grok:grok:grok" \
+  "$PLX_ANTIGRAVITY/skills/codex:codex:sol" "$PLX_ANTIGRAVITY/skills/claude:claude:opus" \
+  "$PLX_CLAUDE/skills/grok:grok:grok" "$PLX_CODEX/skills/grok:grok:grok" "$PLX_ANTIGRAVITY/skills/grok:grok:grok" \
   "$PLX_CLAUDE/skills/gemini:gemini:neon" "$PLX_CODEX/skills/gemini:gemini:neon" \
-  "$PLX_CLAUDE/skills/devin:devin:swe-high" "$PLX_CODEX/skills/devin:devin:swe-high"; do
+  "$PLX_CLAUDE/skills/devin:devin:swe-high" "$PLX_CODEX/skills/devin:devin:swe-high" "$PLX_ANTIGRAVITY/skills/devin:devin:swe-high"; do
   IFS=: read -r dir engine model <<< "$spec"
   skill="$dir/SKILL.md"
   grep -Fq -- "--name ask" "$skill" || passthrough_ok=0
@@ -136,7 +155,7 @@ else
 fi
 
 simplify_contract_ok=1
-for package_host in "$PLX_CLAUDE:Codex:sol:/plx:codex" "$PLX_CODEX:Claude:opus:\$plx:claude"; do
+for package_host in "$PLX_CLAUDE:Codex:sol:/plx:codex" "$PLX_CODEX:Claude:opus:\$plx:claude" "$PLX_ANTIGRAVITY:Codex:sol:\$plx:codex"; do
   package="${package_host%%:*}"
   settings="${package_host#*:}"
   engine="${settings%%:*}"
@@ -158,7 +177,8 @@ fi
 
 if grep -Eq 'plx-engine|plx-run run|--mode (ro|rw)' \
      "$PLX_CLAUDE"/skills/{kiss,help}/SKILL.md \
-     "$PLX_CODEX"/skills/{kiss,help}/SKILL.md; then
+     "$PLX_CODEX"/skills/{kiss,help}/SKILL.md \
+     "$PLX_ANTIGRAVITY"/skills/{kiss,help}/SKILL.md; then
   _fail "KISS and Help must remain context-only"
 else
   _pass "KISS and Help are context-only"
@@ -166,7 +186,7 @@ fi
 
 # Check launch contracts and cross-host copies; prose wording is not a runtime API.
 review_contract_ok=1
-for package_host in "$PLX_CLAUDE:Codex:sol:/plx:codex" "$PLX_CODEX:Claude:opus:\$plx:claude"; do
+for package_host in "$PLX_CLAUDE:Codex:sol:/plx:codex" "$PLX_CODEX:Claude:opus:\$plx:claude" "$PLX_ANTIGRAVITY:Codex:sol:\$plx:codex"; do
   package="${package_host%%:*}"
   settings="${package_host#*:}"
   engine="${settings%%:*}"
@@ -253,7 +273,7 @@ fi
 SYNC_TMP="$(mktemp -d "${TMPDIR:-/tmp}/plx-sync-check.XXXXXX")"
 trap 'rm -rf "$SYNC_TMP"' EXIT
 SYNC_REPO="$SYNC_TMP/repo"
-mkdir -p "$SYNC_REPO/scripts" "$SYNC_REPO/plugins/claude/plx" "$SYNC_REPO/plugins/codex/plx"
+mkdir -p "$SYNC_REPO/scripts" "$SYNC_REPO/plugins/claude/plx" "$SYNC_REPO/plugins/codex/plx" "$SYNC_REPO/plugins/antigravity/plx"
 cp -R "$PLX_ROOT/shared" "$SYNC_REPO/shared"
 cp "$PLX_ROOT/LICENSE" "$SYNC_REPO/LICENSE"
 cp "$PLX_ROOT/scripts/sync-shared.sh" "$SYNC_REPO/scripts/sync-shared.sh"
@@ -292,7 +312,7 @@ fi
 rm -f -- "$atomic_source"
 "$SYNC_REPO/scripts/sync-shared.sh" >/dev/null
 
-for package in "$PLX_CLAUDE" "$PLX_CODEX"; do
+for package in "$PLX_CLAUDE" "$PLX_CODEX" "$PLX_ANTIGRAVITY"; do
   label="$(basename "$(dirname "$package")")"
   for tool in plx-run plx-engine plx-skill; do
     [ -x "$package/bin/$tool" ] && _pass "$label bin/$tool" || _fail "$label bin/$tool"
@@ -302,7 +322,7 @@ for package in "$PLX_CLAUDE" "$PLX_CODEX"; do
   done
 done
 
-if find "$PLX_CLAUDE/skills" "$PLX_CODEX/skills" -name SKILL.md \
+if find "$PLX_CLAUDE/skills" "$PLX_CODEX/skills" "$PLX_ANTIGRAVITY/skills" -name SKILL.md \
      -print0 |
      xargs -0 grep -Eqi 'use subagents|spawn (a |an )?subagent'; then
   _fail "a skill instructs open-ended subagent orchestration"
@@ -336,7 +356,8 @@ if grep -RE '^[[:space:]]*[^#].*rm[[:space:]]+-rf' \
      "$PLX_ROOT/shared/bin" "$PLX_ROOT/shared/lib" "$PLX_ROOT/plugins/claude/plx/bin" \
      "$PLX_ROOT/plugins/claude/plx/lib" "$PLX_ROOT/plugins/claude/plx/skills" \
      "$PLX_ROOT/plugins/codex/plx/bin" "$PLX_ROOT/plugins/codex/plx/lib" \
-     "$PLX_ROOT/plugins/codex/plx/skills" >/dev/null; then
+     "$PLX_ROOT/plugins/codex/plx/skills" "$PLX_ROOT/plugins/antigravity/plx/bin" \
+     "$PLX_ROOT/plugins/antigravity/plx/lib" "$PLX_ROOT/plugins/antigravity/plx/skills" >/dev/null; then
   _fail "shipped runtime or skills contain policy-blocked recursive cleanup"
 else
   _pass "shipped cleanup avoids recursive rm"

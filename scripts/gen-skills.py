@@ -46,35 +46,56 @@ HOSTS = {
                  "login from inside the Codex sandbox; the engine keeps its own sandbox. Run long "
                  "tasks in the background and wait on the call itself, not on its files.",
     ),
+    "antigravity": dict(
+        INV="$plx:", RUN="<plugin-root>/bin/plx-run", HOST="antigravity",
+        CALL="Launch it as one background shell call (`run_command` with `WaitMsBeforeAsync: 500`), "
+             "because lanes need engine logins and network; each engine keeps its own sandbox. "
+             "Wait for the completion notification; never poll or sleep.",
+        CALL_ASK="Run it as one shell call (`run_command`), because the lane needs engine logins "
+                 "and network; the engine keeps its own sandbox. Run long tasks in the background "
+                 "(`WaitMsBeforeAsync: 500`) and wait for the completion notification; never poll "
+                 "or sleep.",
+    ),
 }
 OUTPUT = ("The output prints the run ID, one line per lane (`✗ … → null (reason)` marks a "
           "failed lane; \"not signed in\" means the user must log in to that CLI), and ends "
           "with `--- result ---` and the workflow's result. A result over 20,000 characters is "
           "cut there; read the full `result` from the `result.json` the output names.")
 MIX = {"claude": "`sonnet` at high effort and `sol` at low effort",
-       "codex": "`sol` at low effort and `sonnet` at high effort"}
+       "codex": "`sol` at low effort and `sonnet` at high effort",
+       "antigravity": "`sonnet` at high effort and `sol` at low effort"}
 
 # --------------------------------------------------------------------------- #
-# Skills: template -> {host: (skill directory, values)}
+# Skills: template -> {host: (skill directory, values) | [(skill directory, values), ...]}
 # --------------------------------------------------------------------------- #
 
-FULL_ASK = dict(claude=("codex", dict(E="codex", EN="Codex", M="sol", EX="luna low")),
-                codex=("claude", dict(E="claude", EN="Claude", M="opus", EX="opus at max")))
+FULL_ASK = dict(
+    claude=[("codex", dict(E="codex", EN="Codex", M="sol", EX="luna low"))],
+    codex=[("claude", dict(E="claude", EN="Claude", M="opus", EX="opus at max"))],
+    antigravity=[
+        ("codex", dict(E="codex", EN="Codex", M="sol", EX="luna low")),
+        ("claude", dict(E="claude", EN="Claude", M="opus", EX="opus at max")),
+    ],
+)
 SKILLS = {
     "ask-full": FULL_ASK,
-    "gemini": {h: ("gemini", {}) for h in HOSTS},
+    "gemini": {h: ("gemini", {}) for h in ("claude", "codex")},
     "grok": {h: ("grok", {}) for h in HOSTS},
     "devin": {h: ("devin", {}) for h in HOSTS},
     "review": {
         "claude": ("review", dict(PAIR="Codex `sol` at `medium`, matching `/plx:codex`, and "
                                        "Claude `opus` at `medium`")),
         "codex": ("review", dict(PAIR="Claude `opus` at `medium`, matching `$plx:claude`, and "
-                                      "Codex `sol` at `medium`"))},
+                                      "Codex `sol` at `medium`")),
+        "antigravity": ("review", dict(PAIR="Codex `sol` at `medium`, matching `$plx:codex`, and "
+                                            "Claude `opus` at `medium`, matching `$plx:claude`"))},
     "simplify": {"claude": ("simplify", dict(SM="Codex `sol`", PT="/plx:codex")),
-                 "codex": ("simplify", dict(SM="Claude `opus`", PT="$plx:claude"))},
+                 "codex": ("simplify", dict(SM="Claude `opus`", PT="$plx:claude")),
+                 "antigravity": ("simplify", dict(SM="Codex `sol`", PT="$plx:codex"))},
     "fanout-and-synthesize": {
         "claude": ("fanout-and-synthesize", dict(FD="`haiku` at medium effort", FEX="sonnet")),
-        "codex": ("fanout-and-synthesize", dict(FD="`luna` at max effort", FEX="terra"))},
+        "codex": ("fanout-and-synthesize", dict(FD="`luna` at max effort", FEX="terra")),
+        "antigravity": ("fanout-and-synthesize", dict(FD="`flash` at medium effort", FEX="neon"))},
     "adversarial-verification": {h: ("adversarial-verification", dict(MIX=MIX[h])) for h in HOSTS},
     "generate-and-filter": {h: ("generate-and-filter", dict(MIX=MIX[h])) for h in HOSTS},
 }
@@ -129,10 +150,12 @@ def render(template, host, name, values):
 def targets():
     for template_name, hosts in SKILLS.items():
         template = (TEMPLATES / f"{template_name}.md").read_text()
-        for host, (name, values) in hosts.items():
-            path = ROOT / "plugins" / host / "plx" / "skills" / name / "SKILL.md"
-            front = path.read_text().split("---", 2)[1]
-            yield path, "---" + front + "---\n\n" + render(template, host, name, values)
+        for host, entry in hosts.items():
+            entries = entry if isinstance(entry, list) else [entry]
+            for name, values in entries:
+                path = ROOT / "plugins" / host / "plx" / "skills" / name / "SKILL.md"
+                front = path.read_text().split("---", 2)[1]
+                yield path, "---" + front + "---\n\n" + render(template, host, name, values)
 
 
 # --------------------------------------------------------------------------- #

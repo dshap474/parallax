@@ -69,7 +69,7 @@ export PATH="$WORK/bin:$PATH" TEST_REPO="$WORK/repo"
 # Packaged transport contracts
 # --------------------------------------------------------------------------- #
 
-for host in claude codex; do
+for host in claude codex antigravity; do
   engine="$ROOT/plugins/$host/plx/bin/plx-engine"
   for mode in ro rw; do
     TEST_MODE="$mode" "$engine" --engine gemini --mode "$mode" --repo "$WORK/repo" \

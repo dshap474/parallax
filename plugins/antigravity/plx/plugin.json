@@ -1,0 +1,11 @@
+{
+  "name": "plx",
+  "version": "0.5.52",
+  "description": "Parallax for Antigravity: thirteen review, simplification, KISS principles, passthrough, help, blindspot, multi-agent, and deterministic multi-engine workflow (Ultracode) skills.",
+  "author": {
+    "name": "Daniel Shapiro",
+    "url": "https://github.com/dshap474"
+  },
+  "homepage": "https://github.com/dshap474/parallax",
+  "repository": "https://github.com/dshap474/parallax"
+}

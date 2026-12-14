@@ -3,7 +3,8 @@ meta = {"name": "fanout", "description": "Independent lanes on one model, one pe
         "phases": [{"title": "Fanout"}]}
 # fanout-and-synthesize: one model for every lane, never mixed; effort stays unless named.
 DEFAULT = {"claude": {"model": "haiku", "effort": "medium"},
-           "codex": {"model": "luna", "effort": "max"}}[host]
+           "codex": {"model": "luna", "effort": "max"},
+           "antigravity": {"model": "flash", "effort": "medium"}}[host]
 lenses = args["lenses"]
 if not 2 <= len(lenses) <= 8:
     raise ValueError("fanout takes 2-8 lenses")

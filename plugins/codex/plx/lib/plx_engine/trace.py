@@ -233,7 +233,7 @@ def group(directory: str, use_env: bool = True) -> Optional[Tuple[str, str]]:
 
 
 def plugin_version(root: str) -> Optional[str]:
-    for manifest in (".claude-plugin/plugin.json", ".codex-plugin/plugin.json"):
+    for manifest in (".claude-plugin/plugin.json", ".codex-plugin/plugin.json", "plugin.json"):
         try:
             with open(os.path.join(root, manifest), encoding="utf-8") as handle:
                 return json.load(handle).get("version")
@@ -396,7 +396,8 @@ def parser(prog: str) -> argparse.ArgumentParser:
     commands = top.add_subparsers(dest="command", required=True)
     finish = commands.add_parser("finish", help="close a skill run with its outcome")
     finish.add_argument("--skill", required=True)
-    finish.add_argument("--host", required=True, choices=("claude", "codex", "grok", "unknown"))
+    finish.add_argument("--host", required=True,
+                        choices=("claude", "codex", "antigravity", "grok", "unknown"))
     finish.add_argument("--outcome", required=True, choices=OUTCOMES)
     finish.add_argument("--verification", required=True, choices=VERIFICATIONS)
     finish.add_argument("--run-dir", default="", help="the skill's temp dir holding lane prompts")

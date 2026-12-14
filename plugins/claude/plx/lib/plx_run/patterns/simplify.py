@@ -4,7 +4,8 @@ meta = {"name": "simplify", "description": "Reuse, simplification, efficiency an
 # simplify: all four rubrics on the opposite engine at medium. An engine, model or effort
 # override applies to all four lanes.
 DEFAULT = {"claude": {"engine": "codex", "model": "sol", "effort": "medium"},
-           "codex": {"engine": "claude", "model": "opus", "effort": "medium"}}[host]
+           "codex": {"engine": "claude", "model": "opus", "effort": "medium"},
+           "antigravity": {"engine": "codex", "model": "sol", "effort": "medium"}}[host]
 RUBRICS = ["reuse", "simplification", "efficiency", "altitude"]
 lane = {k: args.get(k) or v for k, v in DEFAULT.items()}
 if args.get("model") and not args.get("engine"):

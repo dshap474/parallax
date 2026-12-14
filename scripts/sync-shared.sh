@@ -76,7 +76,7 @@ sync_tree() {
 }
 
 rc=0
-for package in "$ROOT/plugins/claude/plx" "$ROOT/plugins/codex/plx"; do
+for package in "$ROOT/plugins/claude/plx" "$ROOT/plugins/codex/plx" "$ROOT/plugins/antigravity/plx"; do
   sync_tree "$ROOT/shared/bin" "$package/bin" || rc=1
   sync_tree "$ROOT/shared/lib" "$package/lib" || rc=1
   sync_tree "$ROOT/shared/prompts" "$package/prompts" || rc=1

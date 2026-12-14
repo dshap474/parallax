@@ -265,7 +265,8 @@ class Run:
                 (e for p, e in PREFIXES if model and model.startswith(p)), None)
             if engine is None and model:
                 raise ScriptError(f"can't infer the engine for model {model!r}: pass engine=")
-            engine = engine or ("codex" if self.host == "codex" else "claude")
+            engine = engine or {"claude": "claude", "codex": "codex",
+                                "antigravity": "gemini"}.get(self.host, "claude")
         if engine not in ENGINES:
             raise ScriptError(f"engine must be one of {', '.join(ENGINES)}, got {engine!r}")
         if mode not in ("ro", "rw", "full"):

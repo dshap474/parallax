@@ -75,7 +75,11 @@ sandbox still allows shell network, so a Grok lane without `--web` can reach the
 - Grok: `grok` at medium by default (`grok-4.6` always at medium), unattended tool
   approval, no planning, subagent, or memory features, Claude/Cursor/Codex
   customization imports disabled (repository guidance is listed in the prompt
-  instead), and an explicit read-only or workspace kernel sandbox. A sandbox startup
+  instead), and an explicit read-only or workspace kernel sandbox. The signed-in
+  account's MCP connectors (X posting, payments) are switched off and the tools that call
+  them removed; a run that still lists those tools fails with `PLX_GROK_MCP_EXPOSED`.
+  Account user rules and Claude-plugin skills cannot be switched off, so the prompt tells
+  the lane to ignore them. Both sandboxes can write to the system temp dirs. A sandbox startup
   failure prints `PLX_GROK_SANDBOX_UNAVAILABLE` and never authorizes host-session
   substitution.
 - Gemini: runs through the Antigravity CLI (`agy`), `neon` at high by default,

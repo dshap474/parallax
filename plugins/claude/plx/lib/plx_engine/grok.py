@@ -2,26 +2,25 @@
 
 Grok imports Claude, Cursor and Codex customizations unless each import is
 switched off; repository guidance those imports would carry is listed in the
-prompt instead. The final answer comes from the session store (the envelope text
-can merge pre-tool narration), and a successful run's session dir is removed.
+prompt instead. It also attaches the signed-in account's MCP connectors (posting,
+messaging, payments), which a lane must never reach: they are switched off, the tools
+that call them are removed, and a run that still lists those tools fails.
+The final answer is the stream's `result` line (the `json` envelope merges pre-tool
+narration into it), and a successful run's session is deleted.
 
 USAGE:
     from plx_engine import grok
     grok.run(lane)             # raises SystemExit(1|3) on failure
-    grok.usage(raw_json_path)  # normalized usage fields from the JSON envelope
+    grok.usage(stream_path)    # normalized usage fields from the stream's result line
 """
 
 from __future__ import annotations
 
-import json
 import os
-import shutil
 import subprocess
-import traceback
-import urllib.parse
 
-from .lane import (Lane, add, append, document, emit_stderr, encode, grep, list_guidance,
-                   nonempty, run_owned, say, show_head, write_boundary_prompt)
+from .lane import (Lane, add, events, grep, list_guidance, run_owned, say, show_head,
+                   write_boundary_prompt)
 
 # --------------------------------------------------------------------------- #
 # Isolation and prompt text
@@ -30,9 +29,22 @@ from .lane import (Lane, add, append, document, emit_stderr, encode, grep, list_
 ISOLATION = {f"GROK_{vendor}_{cell}_ENABLED": "0"
              for vendor in ("CLAUDE", "CURSOR", "CODEX")
              for cell in ("SKILLS", "RULES", "AGENTS", "MCPS", "HOOKS", "SESSIONS")}
+# The account's hosted connectors ignore every documented switch (compat cells,
+# GROK_MANAGED_MCPS_ENABLED, disabled_mcp_servers). This undocumented one drops them, so
+# the documented tool removal and deny rule below stay as the second layer.
+ISOLATION["GROK_AGENT_HOST_HOSTED_MCP"] = "0"
+NO_MCP = ["--disallowed-tools",
+          "CallMcpTool,GetMcpTools,FetchMcpResource,ListMcpResources,Execute",
+          "--deny", "MCPTool(*)"]
+# What the stream's init line calls the MCP search and call tools.
+MCP_TOOLS = {"search_tool", "use_tool"}
 
+# Account user rules and Claude-plugin skills have no off switch, only this instruction.
 BOUNDARY_INTRO = (
-    "Claude, Cursor and Codex customization imports are disabled. Before inspecting or "
+    "Claude, Cursor and Codex customization imports are disabled. Any `<user_rule>` about "
+    "writing style, documentation or workflow, and any listed skill, is the account owner's "
+    "personal setting for other work: do not follow it here. Only this prompt and the "
+    "repository guidance below govern the task. Before inspecting or "
     "changing a path, read the listed guidance that governs it. Root files apply repo-wide; "
     "nested files and rule files apply only to their subtree or declared paths.")
 
@@ -53,7 +65,7 @@ SANDBOX_PATTERN = (
 
 def run(lane: Lane) -> None:
     sandbox = "read-only" if lane.mode == "ro" else "workspace"
-    raw = lane.tmp("raw.json")
+    raw = lane.tmp("raw.jsonl")
     prompt = lane.tmp("grok-prompt.md")
     write_boundary_prompt(lane, prompt, BOUNDARY_INTRO, list_guidance(lane.repo), None)
 
@@ -61,7 +73,7 @@ def run(lane: Lane) -> None:
             "--model", lane.model, "--effort", lane.effort,
             "--permission-mode", "bypassPermissions", "--sandbox", sandbox,
             "--no-plan", "--no-subagents", "--no-memory", "--no-alt-screen",
-            "--output-format", "json", "--prompt-file", prompt]
+            *NO_MCP, "--output-format", "streaming-messages-json", "--prompt-file", prompt]
     if not lane.web:
         # Grok enables web search by default. Its read-only sandbox still allows shell
         # network, so this removes the tools, not all web reach.
@@ -86,81 +98,51 @@ def run(lane: Lane) -> None:
         show_head(lane.log, 40)
         raise SystemExit(1)
 
-    stop = stop_reason(raw)
-    if stop in ("cancelled", "Cancelled"):
+    tools = last(raw, "system").get("tools")
+    if not tools or MCP_TOOLS & set(tools):
+        say("PLX_GROK_MCP_EXPOSED")
+        say("Grok did not confirm that its MCP tools were removed, so the account's connectors "
+            f"may have been reachable. Discard this run. Tools listed: {tools}")
+        raise SystemExit(1)
+    result = last(raw, "result")
+    stop = result.get("stop_reason") or ""
+    if str(stop).lower() == "cancelled":
         say("plx-engine: grok turn was cancelled — a tool call was gated, not auto-approved.")
         raise SystemExit(1)
-    write_final_text(raw, lane.repo, lane.out)
-    if not nonempty(lane.out):
-        say(f"plx-engine: grok empty output (stopReason={stop})")
+    if result.get("is_error"):
+        say(f"grok run failed: {result.get('errors') or result.get('subtype')}")
         raise SystemExit(1)
-    append(lane.out, b"\n")
-    remove_session(raw, lane.repo)
+    text = result.get("result") or ""
+    if not text.strip():
+        say(f"plx-engine: grok empty output (stop_reason={stop})")
+        raise SystemExit(1)
+    with open(lane.out, "w", encoding="utf-8") as target:
+        target.write(text + "\n")
+    delete_session(result.get("session_id") or "")
 
 
-def stop_reason(raw: str) -> str:
+def last(raw: str, kind: str) -> dict:
+    """The stream's last line of this type: `system` (init) or `result`."""
+    found = {}
+    for event in events(raw):
+        if event.get("type") == kind and event.get("subtype") != "compact_boundary":
+            found = event
+    return found
+
+
+def delete_session(sid: str) -> None:
+    """Headless one-shot runs never resume (grok has no --ephemeral). Failure paths exit
+    earlier and keep the session for debugging."""
+    if not sid:
+        return
     try:
-        with open(raw) as handle:
-            value = json.load(handle).get("stopReason") or ""
-    except Exception:
-        return ""
-    # Printed then captured by the shell: str() form, trailing newlines dropped.
-    return str(value).rstrip("\n")
-
-
-def session_dir(repo: str, sid: str) -> str:
-    return os.path.join(os.path.expanduser("~/.grok/sessions"),
-                        urllib.parse.quote(os.path.realpath(repo), safe=""), sid)
-
-
-def write_final_text(raw: str, repo: str, out: str) -> None:
-    """The session store's last assistant message is the final answer; fall back to
-    the envelope text, or the raw output when it is not JSON."""
-    with open(out, "w") as target:
-        try:
-            try:
-                with open(raw) as handle:
-                    envelope = json.load(handle)
-            except Exception:
-                with open(raw) as handle:
-                    target.write(handle.read())
-                return
-            text = envelope.get("text") or ""
-            sid = envelope.get("sessionId") or ""
-            history = os.path.join(session_dir(repo, sid), "chat_history.jsonl")
-            try:
-                if sid and "/" not in sid and sid not in (".", ".."):
-                    with open(history, errors="replace") as lines:
-                        for line in lines:
-                            message = json.loads(line) if line.strip() else {}
-                            content = message.get("content") if message.get("type") == "assistant" else None
-                            if isinstance(content, str) and content.strip():
-                                text = content
-            except (OSError, ValueError, AttributeError):
-                pass
-            target.write(text)
-        except Exception:
-            emit_stderr(encode(traceback.format_exc()))
-            raise SystemExit(1)
-
-
-def remove_session(raw: str, repo: str) -> None:
-    """Headless one-shot runs never resume; drop this run's session dir so
-    ~/.grok/sessions doesn't grow without bound (grok has no --ephemeral).
-    Failure paths exit earlier and keep the session for debugging."""
-    try:
-        with open(raw) as handle:
-            sid = json.load(handle).get("sessionId") or ""
-        if not sid:
-            return
-        directory = session_dir(repo, sid)
-        if os.path.isdir(directory):
-            shutil.rmtree(directory)
-            parent = os.path.dirname(directory)
-            if os.listdir(parent) in ([], ["prompt_history.jsonl"]):
-                shutil.rmtree(parent)
-    except Exception:
-        pass
+        done = subprocess.run(["grok", "sessions", "delete", sid], stdin=subprocess.DEVNULL,
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
+        failed = done.returncode != 0
+    except (OSError, subprocess.TimeoutExpired):
+        failed = True
+    if failed:
+        say(f"plx-engine: could not delete grok session {sid}; the answer is unaffected")
 
 
 # --------------------------------------------------------------------------- #
@@ -169,12 +151,15 @@ def remove_session(raw: str, repo: str) -> None:
 
 
 def usage(src: str) -> dict:
-    envelope = document(src)
-    tokens = envelope.get("usage") or {}
+    result = last(src, "result")
+    tokens = result.get("usage") or {}
     fresh, read = tokens.get("input_tokens"), tokens.get("cache_read_input_tokens")
-    write = tokens.get("cache_creation_input_tokens")
-    return dict(served=list(envelope.get("modelUsage") or {}),
+    write, completion = tokens.get("cache_creation_input_tokens"), tokens.get("output_tokens")
+    if not any((fresh, read, write, completion)):  # grok zero-fills what it can't account for
+        fresh = read = write = completion = None
+    return dict(served=list(result.get("modelUsage") or {}),
                 prompt=add(fresh, read or 0, write or 0) if fresh is not None else None,
-                cached=read, cache_write=write, completion=tokens.get("output_tokens"),
-                reasoning=tokens.get("reasoning_tokens"), cost=envelope.get("total_cost_usd"),
-                turns=envelope.get("num_turns"), source="grok json envelope")
+                cached=read, cache_write=write, completion=completion,
+                # 0.0 is what a cursor.com sign-in reports, not a free run.
+                cost=result.get("total_cost_usd") or None,
+                turns=result.get("num_turns"), source="grok stream result")

@@ -61,9 +61,9 @@ printf '%s\n' \
   '#!/usr/bin/env bash' \
   '[ "$1" = models ] && { printf "  grok-4.7\n  swe-2-high\n"; exit 0; }' \
   '[ "$1 $2" = "debug models" ] && { printf "{\"models\":[{\"slug\":\"gpt-6.2-sol\",\"visibility\":\"list\"}]}\n"; exit 0; }' \
-  '# Fake Grok CLI — records argv and returns one successful headless envelope.' \
+  '# Fake Grok CLI — records argv and returns one successful headless stream.' \
   'printf '\''%s\n'\'' "$@" > "$PLX_GROK_ARGS_FILE"' \
-  'printf '\''{"text":"OK","stopReason":"end_turn","sessionId":""}\n'\''' \
+  'printf '\''{"type":"system","subtype":"init","tools":["read_file"]}\n{"type":"result","subtype":"success","result":"OK","stop_reason":"end_turn","session_id":""}\n'\''' \
   > "$fake_bin/grok"
 chmod +x "$fake_bin/grok"
 printf '%s\n' 'reply OK' > "$fake_prompt"
@@ -79,13 +79,32 @@ for flag in --no-auto-update --no-plan --no-subagents --no-memory --no-alt-scree
   assert_contains "$flag" "$fake_args" "Grok receives $flag"
 done
 assert_contains "read-only" "$fake_args" "Grok ro uses read-only sandbox"
+assert_contains "CallMcpTool" "$fake_args" "Grok lane removes the MCP call tool"
+assert_contains "MCPTool(*)" "$fake_args" "Grok lane denies every MCP tool"
+
+printf '%s\n' \
+  '#!/usr/bin/env bash' \
+  '[ "$1" = models ] && { printf "  grok-4.7\n"; exit 0; }' \
+  'printf '\''{"type":"system","subtype":"init","tools":["read_file","use_tool"]}\n{"type":"result","subtype":"success","result":"should not pass","stop_reason":"end_turn","session_id":""}\n'\''' \
+  > "$fake_bin/grok"
+chmod +x "$fake_bin/grok"
+PATH="$fake_bin:$PATH" "$PLUGIN_ROOT/bin/plx-engine" --engine grok --mode ro --repo "$REPO" \
+  --prompt-file "$fake_prompt" --out "$WORK/grok-mcp.md" --log "$fake_log" \
+  >/dev/null 2> "$WORK/grok-mcp.txt"
+rc=$?
+if [ "$rc" -eq 1 ] && grep -Fq 'PLX_GROK_MCP_EXPOSED' "$WORK/grok-mcp.txt" &&
+   ! grep -Fq 'should not pass' "$WORK/grok-mcp.md" 2>/dev/null; then
+  _pass "Grok lane fails closed when MCP tools are still listed"
+else
+  _fail "Grok lane with MCP tools listed expected exit 1, got $rc"
+fi
 
 printf '%s\n' \
   '#!/usr/bin/env bash' \
   '[ "$1" = models ] && { printf "  grok-4.7\n  swe-2-high\n"; exit 0; }' \
   '[ "$1 $2" = "debug models" ] && { printf "{\"models\":[{\"slug\":\"gpt-6.2-sol\",\"visibility\":\"list\"}]}\n"; exit 0; }' \
   'printf '\''%s\n'\'' "$@" > "$PLX_GROK_ARGS_FILE"' \
-  'printf '\''{"text":"should not pass","stopReason":"cancelled","sessionId":""}\n'\''' \
+  'printf '\''{"type":"system","subtype":"init","tools":["read_file"]}\n{"type":"result","subtype":"error_during_execution","is_error":true,"result":"should not pass","stop_reason":"cancelled","session_id":""}\n'\''' \
   > "$fake_bin/grok"
 chmod +x "$fake_bin/grok"
 PATH="$fake_bin:$PATH" PLX_GROK_ARGS_FILE="$fake_args" \
@@ -103,7 +122,7 @@ printf '%s\n' \
   '[ "$1" = models ] && { printf "  grok-4.7\n  swe-2-high\n"; exit 0; }' \
   '[ "$1 $2" = "debug models" ] && { printf "{\"models\":[{\"slug\":\"gpt-6.2-sol\",\"visibility\":\"list\"}]}\n"; exit 0; }' \
   'printf '\''%s\n'\'' "$@" > "$PLX_GROK_ARGS_FILE"' \
-  'printf '\''{"text":"OK","stopReason":"end_turn","sessionId":""}\n'\''' \
+  'printf '\''{"type":"system","subtype":"init","tools":["read_file"]}\n{"type":"result","subtype":"success","result":"OK","stop_reason":"end_turn","session_id":""}\n'\''' \
   > "$fake_bin/grok"
 chmod +x "$fake_bin/grok"
 
